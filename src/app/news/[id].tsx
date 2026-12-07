@@ -1,15 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { openLink } from '@/lib/open-link';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { CornerButtons, UP_ARROW_AFTER } from '@/components/CornerButtons';
 import { LinkPreview } from '@/components/LinkPreview';
 import { compactSats } from '@/components/NewsSection';
 import { Markdown } from '@/components/Markdown';
 import { RaijinMark } from '@/components/RaijinMark';
+import { ReaderText } from '@/components/ReaderOptions';
 import { Button, ErrorText, Header, Input, Mono, Screen } from '@/components/ui';
 import { ZapSheet } from '@/components/ZapSheet';
+import { TranslateRow, usePostTranslation } from '@/translate/TranslatePost';
 import { relativeTime } from '@/lib/time';
 import { type NewsComment, NewsLimit, newsMarkdown, TeamOnly, publishToNews, useNewsItem } from '@/news/news';
 import { useAccount } from '@/nostr/account';
@@ -69,6 +72,10 @@ export default function NewsItemScreen() {
   // The free allowance is used up: supporters comment without one.
   const [limited, setLimited] = useState(false);
   const [zapping, setZapping] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [farDown, setFarDown] = useState(false);
+  // Title and text translated, by tap or in auto mode (as articles).
+  const tr = usePostTranslation(data?.item.event, data?.item.title ?? '');
 
   const send = async () => {
     if (!data || !text.trim()) return;
@@ -108,7 +115,15 @@ export default function NewsItemScreen() {
       <View style={styles.top}>
         <Header title={t('news.title')} />
       </View>
-      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          const far = e.nativeEvent.contentOffset.y > UP_ARROW_AFTER;
+          if (far !== farDown) setFarDown(far);
+        }}
+        contentContainerStyle={styles.body}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />} keyboardShouldPersistTaps="handled">
         {!item ? <Text style={styles.muted}>{loading ? '…' : t('common.error', { message: error })}</Text> : null}
         {item ? (
           <>
@@ -119,7 +134,7 @@ export default function NewsItemScreen() {
               <View style={styles.grow}>
                 <Pressable onPress={() => item.url && openLink(item.url)} disabled={!item.url}>
                   <Text style={styles.title}>
-                    {item.title}
+                    {tr.translated?.title ?? item.title}
                     {item.domain ? <Text style={styles.domain}>{`  (${item.domain})`}</Text> : null}
                   </Text>
                 </Pressable>
@@ -134,7 +149,12 @@ export default function NewsItemScreen() {
               <Text style={styles.cName}>@{displayName(author, shortNpub(item.event.pubkey))}</Text>
             </Pressable>
             {item.url ? <LinkPreview url={item.url} /> : null}
-            {item.event.content ? <Markdown text={newsMarkdown(item.event.content)} /> : null}
+            <TranslateRow tr={tr} />
+            {item.event.content ? (
+              <ReaderText>
+                <Markdown text={newsMarkdown(tr.translated?.body ?? item.event.content)} />
+              </ReaderText>
+            ) : null}
 
             {canSign ? (
               <View style={styles.compose}>
@@ -150,15 +170,18 @@ export default function NewsItemScreen() {
               </View>
             ) : null}
 
-            {data.comments.map((c) => (
-              <CommentView key={c.event.id} c={c} depth={0} onReply={setTarget} />
-            ))}
+            <ReaderText>
+              {data.comments.map((c) => (
+                <CommentView key={c.event.id} c={c} depth={0} onReply={setTarget} />
+              ))}
+            </ReaderText>
             <Pressable onPress={() => openLink(`https://news.raijinhub.com/item/${item.event.id}`)}>
               <Text style={[styles.web, { color: colors.primary }]}>news.raijinhub.com ↗</Text>
             </Pressable>
           </>
         ) : null}
       </ScrollView>
+      {item ? <CornerButtons showTop={farDown} onTop={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} /> : null}
       {zapping && item ? <ZapSheet recipient={item.event.pubkey} event={item.event} onClose={() => setZapping(false)} onPaid={() => setTimeout(reload, 5000)} /> : null}
     </Screen>
   );

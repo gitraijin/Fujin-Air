@@ -81,7 +81,8 @@ async function translateAll(provider: Provider, texts: string[], source: string,
 }
 
 /** Articles (NIP-23) and listings (NIP-99) are Markdown: their syntax must survive the translation. */
-const isMarkdown = (event: NostrEvent) => MARKDOWN_KINDS.has(event.kind);
+/** Articles, and RaijinNews items (kind 11): their Markdown syntax must survive the translation. */
+const isMarkdown = (event: NostrEvent) => MARKDOWN_KINDS.has(event.kind) || event.kind === 11;
 
 /** Source language if we can tell without asking a server. */
 export function knownLanguage(event: NostrEvent): string | null {

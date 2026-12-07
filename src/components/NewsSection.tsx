@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { openLink } from '@/lib/open-link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { relativeTime } from '@/lib/time';
@@ -10,6 +10,8 @@ import { displayName, useProfile } from '@/nostr/profiles';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
+import { CornerButtons, UP_ARROW_AFTER } from './CornerButtons';
+import { ReaderText } from './ReaderOptions';
 import { Chips } from './ui';
 import { ZapSheet } from './ZapSheet';
 
@@ -29,6 +31,8 @@ export function NewsSection() {
   const [when, setWhen] = useState('week');
   const list = useNewsList(sort, territory, when);
   const terr = useTerritories();
+  const listRef = useRef<FlatList<NewsItem>>(null);
+  const [farDown, setFarDown] = useState(false);
 
   return (
     <View style={styles.fill}>
@@ -65,7 +69,15 @@ export function NewsSection() {
           </Pressable>
         ))}
       </ScrollView>
+      {/* Titles and lines follow the reading settings (text size, font). */}
+      <ReaderText>
       <FlatList
+        ref={listRef}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          const far = e.nativeEvent.contentOffset.y > UP_ARROW_AFTER;
+          if (far !== farDown) setFarDown(far);
+        }}
         data={list.data ?? []}
         keyExtractor={(i) => i.event.id}
         contentContainerStyle={styles.list}
@@ -73,6 +85,8 @@ export function NewsSection() {
         ListEmptyComponent={<Text style={styles.empty}>{list.loading ? '…' : list.error ? t('common.error', { message: list.error }) : t('news.empty')}</Text>}
         renderItem={({ item, index }) => <NewsRow item={item} rank={index + 1} lang={lang} />}
       />
+      </ReaderText>
+      <CornerButtons showTop={farDown} onTop={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />
     </View>
   );
 }
