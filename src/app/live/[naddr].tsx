@@ -9,6 +9,7 @@ import { cachedLive } from '@/components/live-cache';
 import { VideoBlock } from '@/components/MediaBlocks';
 import { Header, Input, Mono, Screen } from '@/components/ui';
 import { ZapSheet } from '@/components/ZapSheet';
+import { useKeyboardVisible } from '@/lib/keyboard';
 import { useAccount } from '@/nostr/account';
 import { type LiveStream, parseLive } from '@/nostr/discover';
 import { shortNpub } from '@/nostr/keys';
@@ -92,6 +93,10 @@ export default function LiveScreen() {
     }
   };
 
+  // With the keyboard up the video, host card and input no longer fit: drop the
+  // host card and chat label so the input stays above the keyboard.
+  const typing = useKeyboardVisible();
+
   if (!pointer) return null;
   return (
     <Screen padded={false}>
@@ -105,7 +110,7 @@ export default function LiveScreen() {
           <Text style={styles.meta}>{stream ? t('discover.noStream') : '…'}</Text>
         </View>
       )}
-      {stream ? (
+      {stream && !typing ? (
         <View style={styles.info}>
           <Pressable style={styles.hostRow} onPress={() => router.push({ pathname: '/profile/[pubkey]', params: { pubkey: stream.host } })}>
             <Avatar pubkey={stream.host} size={40} />
@@ -131,7 +136,7 @@ export default function LiveScreen() {
           ) : null}
         </View>
       ) : null}
-      <Mono style={styles.chatHead}>{t('discover.chat')}</Mono>
+      {typing ? null : <Mono style={styles.chatHead}>{t('discover.chat')}</Mono>}
       <FlatList
         style={styles.grow}
         inverted
