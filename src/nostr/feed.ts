@@ -36,13 +36,25 @@ export type FeedOptions = {
    * note came from, so a feed of one relay (RaijinHub) would show others too.
    */
   noCache?: boolean;
+  /**
+   * Only events this accepts (the picture grid: notes with a picture). Applied
+   * while loading, so the "new" count and paging see only those; paging goes
+   * on through older pages until enough came together. Keep it a stable function.
+   */
+  keep?: (event: NostrEvent) => boolean;
 };
 
+/** With `keep`, one loadMore gathers at least this many accepted events (or gives up after KEEP_ROUNDS pages). */
+const KEEP_WANT = 30;
+const KEEP_ROUNDS = 5;
+
 export function useFeed(filter: Filter | null, relays: string[], options: FeedOptions = {}) {
-  const { mode = 'stream', page = PAGE, pollSeconds = 60, around, noCache = false } = options;
+  const { mode = 'stream', page = PAGE, pollSeconds = 60, around, noCache = false, keep } = options;
   const key = filter ? JSON.stringify(filter) + relays.join(',') : '';
   const [state, setState] = useState<FeedState>({ key: '', events: [], pending: [], loading: false, exhausted: false });
   const seen = useRef(new Set<string>());
+  // The oldest time loaded so far, kept or not: with `keep`, paging goes on from there.
+  const oldest = useRef(Infinity);
   // State of another filter is never shown: a new key starts empty and loading.
   const current: FeedState =
     state.key === key ? state : { key, events: [], pending: [], loading: !!filter, exhausted: false };
@@ -55,6 +67,8 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
   useEffect(() => {
     if (!filter) return;
     seen.current = new Set();
+    oldest.current = Infinity;
+    const accepted = (e: NostrEvent) => !keep || keep(e);
     let initial: NostrEvent[] = [];
     let live = false;
     let alive = true;
@@ -62,7 +76,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
     // What the device already has shows at once, the relays fill in the rest.
     (noCache ? Promise.resolve([] as NostrEvent[]) : cachedFeed(filter, PAGE, around)).then((cached) => {
       if (!alive || !cached.length) return;
-      const fresh = cached.filter((e) => !seen.current.has(e.id));
+      const fresh = cached.filter((e) => !seen.current.has(e.id) && accepted(e));
       fresh.forEach((e) => seen.current.add(e.id));
       update((s) => ({ ...s, events: [...s.events, ...fresh].sort(byTime) }));
     });
@@ -77,7 +91,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
     };
     let newestShown = 0;
     const addPending = (events: NostrEvent[]) => {
-      const fresh = events.filter((e) => !seen.current.has(e.id));
+      const fresh = events.filter((e) => !seen.current.has(e.id) && accepted(e));
       if (!fresh.length) return;
       fresh.forEach((e) => seen.current.add(e.id));
       cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
@@ -111,6 +125,11 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
     // Until every relay has answered, late notes join the list instead of waiting behind the "new" pill.
     let settled = false;
     const onevent = (event: NostrEvent) => {
+      if (!live) oldest.current = Math.min(oldest.current, event.created_at);
+      if (!accepted(event)) {
+        seen.current.add(event.id);
+        return;
+      }
       if (live && !settled) return addQuietly(event);
       if (live) return addPending([event]);
       if (seen.current.has(event.id)) return;
@@ -167,21 +186,36 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
   }, [update]);
 
   const loadMore = useCallback(async () => {
-    if (!filter || current.loading || current.exhausted || !current.events.length) return;
+    const last = current.events[current.events.length - 1]?.created_at ?? Infinity;
+    const from = Math.min(last, oldest.current);
+    if (!filter || current.loading || current.exhausted || from === Infinity) return;
     update((s) => ({ ...s, loading: true }));
-    const until = current.events[current.events.length - 1].created_at - 1;
-    let fresh: NostrEvent[] = [];
+    let until = from - 1;
+    const gathered: NostrEvent[] = [];
+    let exhausted = false;
     try {
-      const older = await pool.querySync(relays, { ...filter, until, limit: page }, { maxWait: 6000 });
-      fresh = older.filter((e) => !seen.current.has(e.id));
-      fresh.forEach((e) => seen.current.add(e.id));
-      cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
+      // Without `keep` one page; with it, page after page until enough were accepted.
+      for (let round = 0; round < (keep ? KEEP_ROUNDS : 1); round++) {
+        // With `keep` several rounds may follow: do not wait long for the slowest relay.
+        const older = await pool.querySync(relays, { ...filter, until, limit: page }, { maxWait: keep ? 3000 : 6000 });
+        const fresh = older.filter((e) => !seen.current.has(e.id));
+        fresh.forEach((e) => seen.current.add(e.id));
+        cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
+        if (!fresh.length) {
+          exhausted = true;
+          break;
+        }
+        until = Math.min(...fresh.map((e) => e.created_at)) - 1;
+        oldest.current = until + 1;
+        gathered.push(...(keep ? fresh.filter(keep) : fresh));
+        if (!keep || gathered.length >= KEEP_WANT) break;
+      }
     } finally {
       update((s) => ({
         ...s,
         loading: false,
-        exhausted: fresh.length === 0,
-        events: [...s.events, ...fresh].sort((a, b) => b.created_at - a.created_at),
+        exhausted,
+        events: [...s.events, ...gathered].sort((a, b) => b.created_at - a.created_at),
       }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

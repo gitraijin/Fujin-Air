@@ -41,6 +41,8 @@ export function firstImage(event: NostrEvent): string | null {
   return IMAGE_URL.exec(event.content)?.[0] ?? null;
 }
 
+const hasPicture = (event: NostrEvent) => event.kind === 1 && firstImage(event) !== null;
+
 /** A square thumbnail of a note's first picture; opens the note. */
 function Thumb({ event }: { event: NostrEvent }) {
   const styles = useStyles();
@@ -126,8 +128,12 @@ export function Feed({
       alive = false;
     };
   }, [restoreKey]);
-  const feedOptions = useMemo(() => (anchorPos ? { ...options, around: anchorPos.at } : options), [options, anchorPos]);
-  const { events: all, pending, showNew, loadMore, loading } = useFeed(anchorPos === undefined ? null : filter, relays, feedOptions);
+  const feedOptions = useMemo(() => {
+    const base = anchorPos ? { ...options, around: anchorPos.at } : options;
+    // The grid keeps only notes with a picture already while loading, in bigger pages.
+    return gallery ? { ...base, page: 120, keep: hasPicture } : base;
+  }, [options, anchorPos, gallery]);
+  const { events: all, pending, showNew, loadMore, loading, exhausted } = useFeed(anchorPos === undefined ? null : filter, relays, feedOptions);
   const { muted } = useAccount();
   const listRef = useRef<FlashListRef<NostrEvent>>(null);
   const offset = useRef(0);
@@ -150,6 +156,10 @@ export function Feed({
   }, [showNew]);
 
   useEffect(() => (tab ? onTabReselect(tab, toTop) : undefined), [tab, toTop]);
+  // A grid with only a few pictures does not reach its end to load more: fill it up.
+  useEffect(() => {
+    if (gallery && filter && !loading && !exhausted && all.length < 30) loadMore();
+  }, [gallery, filter, loading, exhausted, all.length, loadMore]);
   useEffect(() => {
     onLoading?.(loading);
   }, [loading, onLoading]);
@@ -241,9 +251,12 @@ export function Feed({
         scrollEventThrottle={autoHide ? 32 : 200}
         keyExtractor={(e) => e.id}
         numColumns={gallery ? 3 : 1}
+        // The grid is scrolled fast: draw further ahead so no empty squares show.
+        drawDistance={gallery ? 2000 : undefined}
         renderItem={({ item }) => (gallery ? <Thumb event={item} /> : render ? render(item) : <NoteCard event={item} />)}
         onEndReached={loadMore}
-        onEndReachedThreshold={0.6}
+        // The grid moves fast (three pictures a row): start loading well before the end.
+        onEndReachedThreshold={gallery ? 2 : 0.6}
         ListHeaderComponent={
           insetTop ? (
             <>

@@ -108,6 +108,7 @@ export const ja: Dict = {
   "note.openProfile": "プロフィールを開く",
   "thread.title": "スレッド",
   "thread.replies": "返信",
+  "thread.noReplies": "まだ返信はありません。",
   "profile.title": "プロフィール",
   "profile.follow": "フォロー",
   "profile.unfollow": "フォロー解除",

@@ -108,6 +108,7 @@ export const es: Dict = {
   "note.openProfile": "Abrir perfil",
   "thread.title": "Hilo",
   "thread.replies": "Respuestas",
+  "thread.noReplies": "Todavía no hay respuestas.",
   "profile.title": "Perfil",
   "profile.follow": "Seguir",
   "profile.unfollow": "Dejar de seguir",

@@ -39,7 +39,7 @@ export default function Thread() {
     <Screen padded={false}>
       <Header title={t('thread.title')} />
       <ParentShown.Provider value={shownParents}>
-        <Feed filter={filter} relays={relays} header={header} />
+        <Feed filter={filter} relays={relays} header={header} emptyText={t('thread.noReplies')} />
       </ParentShown.Provider>
     </Screen>
   );

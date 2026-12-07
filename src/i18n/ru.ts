@@ -108,6 +108,7 @@ export const ru: Dict = {
   "note.openProfile": "Открыть профиль",
   "thread.title": "Обсуждение",
   "thread.replies": "Ответы",
+  "thread.noReplies": "Ответов пока нет.",
   "profile.title": "Профиль",
   "profile.follow": "Подписаться",
   "profile.unfollow": "Отписаться",

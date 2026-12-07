@@ -108,6 +108,7 @@ export const zh: Dict = {
   "note.openProfile": "打开主页",
   "thread.title": "讨论串",
   "thread.replies": "回复",
+  "thread.noReplies": "还没有回复。",
   "profile.title": "主页",
   "profile.follow": "关注",
   "profile.unfollow": "取消关注",
