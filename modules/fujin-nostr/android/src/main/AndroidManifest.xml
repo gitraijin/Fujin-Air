@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 11+: signer apps (NIP-55) are only visible to apps that declare them. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="nostrsigner" />
+    </intent>
+  </queries>
+</manifest>

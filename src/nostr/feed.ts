@@ -1,0 +1,268 @@
+import type { Filter } from 'nostr-tools/filter';
+import type { NostrEvent } from 'nostr-tools/pure';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { cachedFeed, cacheEvents } from '@/lib/cache';
+
+import { pool } from './pool';
+
+const PAGE = 40;
+/** The first page shows after this long with what the fastest relays sent. */
+const EARLY_MS = 900;
+
+/**
+ * Live feed for one filter: loads the newest PAGE events, keeps a live
+ * subscription for new ones (shown after `showNew()`), and pages back with
+ * `loadMore()`. Events are deduplicated and sorted newest first.
+ */
+type FeedState = { key: string; events: NostrEvent[]; pending: NostrEvent[]; loading: boolean; exhausted: boolean };
+
+/** Most new notes kept waiting behind the "N new" pill. */
+export const MAX_PENDING = 99;
+
+export type FeedOptions = {
+  /**
+   * 'stream' keeps a live subscription (following, threads: few notes).
+   * 'poll' asks every `pollSeconds` for what is new (global: the whole network
+   * would otherwise flood in and keep the app busy verifying it).
+   */
+  mode?: 'stream' | 'poll';
+  page?: number;
+  pollSeconds?: number;
+  /** Load the cached notes around this time first (where the user left off). */
+  around?: number;
+  /**
+   * No notes from the device cache: the cache does not know which relay a
+   * note came from, so a feed of one relay (RaijinHub) would show others too.
+   */
+  noCache?: boolean;
+};
+
+export function useFeed(filter: Filter | null, relays: string[], options: FeedOptions = {}) {
+  const { mode = 'stream', page = PAGE, pollSeconds = 60, around, noCache = false } = options;
+  const key = filter ? JSON.stringify(filter) + relays.join(',') : '';
+  const [state, setState] = useState<FeedState>({ key: '', events: [], pending: [], loading: false, exhausted: false });
+  const seen = useRef(new Set<string>());
+  // State of another filter is never shown: a new key starts empty and loading.
+  const current: FeedState =
+    state.key === key ? state : { key, events: [], pending: [], loading: !!filter, exhausted: false };
+  const update = useCallback(
+    (fn: (s: FeedState) => FeedState) =>
+      setState((s) => fn(s.key === key ? s : { key, events: [], pending: [], loading: true, exhausted: false })),
+    [key],
+  );
+
+  useEffect(() => {
+    if (!filter) return;
+    seen.current = new Set();
+    let initial: NostrEvent[] = [];
+    let live = false;
+    let alive = true;
+    const byTime = (a: NostrEvent, b: NostrEvent) => b.created_at - a.created_at;
+    // What the device already has shows at once, the relays fill in the rest.
+    (noCache ? Promise.resolve([] as NostrEvent[]) : cachedFeed(filter, PAGE, around)).then((cached) => {
+      if (!alive || !cached.length) return;
+      const fresh = cached.filter((e) => !seen.current.has(e.id));
+      fresh.forEach((e) => seen.current.add(e.id));
+      update((s) => ({ ...s, events: [...s.events, ...fresh].sort(byTime) }));
+    });
+    const goLive = () => {
+      if (live) return;
+      live = true;
+      const events = initial;
+      initial = [];
+      newestShown = events.reduce((m, e) => Math.max(m, e.created_at), Math.floor(Date.now() / 1000) - 60);
+      cacheEvents(events.filter((e) => e.kind === 1 || e.kind === 6));
+      update((s) => ({ ...s, events: [...events, ...s.events].sort(byTime), loading: false }));
+    };
+    let newestShown = 0;
+    const addPending = (events: NostrEvent[]) => {
+      const fresh = events.filter((e) => !seen.current.has(e.id));
+      if (!fresh.length) return;
+      fresh.forEach((e) => seen.current.add(e.id));
+      cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
+      // Late answers of slow relays are not "new": they go quietly into the list.
+      const newer = fresh.filter((e) => e.created_at > newestShown);
+      const older = fresh.filter((e) => e.created_at <= newestShown);
+      update((s) => ({
+        ...s,
+        events: older.length ? [...s.events, ...older].sort(byTime) : s.events,
+        pending: newer.length ? [...newer, ...s.pending].sort(byTime).slice(0, MAX_PENDING) : s.pending,
+      }));
+    };
+    let quiet: NostrEvent[] = [];
+    let quietTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Late answers of the first page, collected for a moment and sorted into the list in one go. */
+    const addQuietly = (event: NostrEvent) => {
+      if (seen.current.has(event.id)) return;
+      seen.current.add(event.id);
+      quiet.push(event);
+      if (quietTimer) return;
+      quietTimer = setTimeout(() => {
+        quietTimer = null;
+        const batch = quiet;
+        quiet = [];
+        if (!alive) return;
+        cacheEvents(batch.filter((e) => e.kind === 1 || e.kind === 6));
+        newestShown = batch.reduce((m, e) => Math.max(m, e.created_at), newestShown);
+        update((s) => ({ ...s, events: [...s.events, ...batch].sort(byTime) }));
+      }, 300);
+    };
+    // Until every relay has answered, late notes join the list instead of waiting behind the "new" pill.
+    let settled = false;
+    const onevent = (event: NostrEvent) => {
+      if (live && !settled) return addQuietly(event);
+      if (live) return addPending([event]);
+      if (seen.current.has(event.id)) return;
+      seen.current.add(event.id);
+      initial.push(event);
+      // Nothing had come by the early moment: show the first notes shortly after they arrive.
+      if (earlyPassed && !lateTimer) lateTimer = setTimeout(goLive, 200);
+    };
+    let earlyPassed = false;
+    let lateTimer: ReturnType<typeof setTimeout> | null = null;
+    // 'poll' closes the subscription after the first page; 'stream' keeps it open.
+    const settle = () => {
+      goLive();
+      settled = true;
+    };
+    const sub =
+      mode === 'poll'
+        ? pool.subscribeManyEose(relays, { ...filter, limit: page }, { onevent, onclose: settle, maxWait: 8000 })
+        : pool.subscribeMany(relays, { ...filter, limit: page }, { onevent, oneose: settle, maxWait: 8000 });
+    // Show the first answers early instead of waiting for the slowest relay (it may never send EOSE).
+    const early = setTimeout(() => {
+      earlyPassed = true;
+      if (initial.length) goLive();
+    }, EARLY_MS);
+    const fallback = setTimeout(settle, 8000);
+    let since = Math.floor(Date.now() / 1000);
+    const poller =
+      mode === 'poll'
+        ? setInterval(async () => {
+            const from = since;
+            since = Math.floor(Date.now() / 1000);
+            const events = await pool.querySync(relays, { ...filter, since: from, limit: 10 }, { maxWait: 5000 }).catch(() => []);
+            if (alive) addPending(events);
+          }, pollSeconds * 1000)
+        : null;
+    return () => {
+      alive = false;
+      clearTimeout(fallback);
+      clearTimeout(early);
+      if (lateTimer) clearTimeout(lateTimer);
+      if (quietTimer) clearTimeout(quietTimer);
+      if (poller) clearInterval(poller);
+      sub.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const showNew = useCallback(() => {
+    update((s) =>
+      s.pending.length
+        ? { ...s, events: [...s.pending, ...s.events].sort((a, b) => b.created_at - a.created_at), pending: [] }
+        : s,
+    );
+  }, [update]);
+
+  const loadMore = useCallback(async () => {
+    if (!filter || current.loading || current.exhausted || !current.events.length) return;
+    update((s) => ({ ...s, loading: true }));
+    const until = current.events[current.events.length - 1].created_at - 1;
+    let fresh: NostrEvent[] = [];
+    try {
+      const older = await pool.querySync(relays, { ...filter, until, limit: page }, { maxWait: 6000 });
+      fresh = older.filter((e) => !seen.current.has(e.id));
+      fresh.forEach((e) => seen.current.add(e.id));
+      cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
+    } finally {
+      update((s) => ({
+        ...s,
+        loading: false,
+        exhausted: fresh.length === 0,
+        events: [...s.events, ...fresh].sort((a, b) => b.created_at - a.created_at),
+      }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, current.loading, current.exhausted, current.events, update]);
+
+  return {
+    events: current.events,
+    pending: current.pending.length,
+    showNew,
+    loadMore,
+    loading: current.loading,
+    exhausted: current.exhausted,
+  };
+}
+
+/**
+ * Looks up events by id. Requests are collected for a moment and fetched in
+ * one subscription; results are cached for the session.
+ */
+const eventCache = new Map<string, Promise<NostrEvent | null>>();
+let idQueue: { id: string; resolve: (e: NostrEvent | null) => void }[] = [];
+let idTimer: ReturnType<typeof setTimeout> | null = null;
+let idRelays: string[] = [];
+
+function flushIds() {
+  idTimer = null;
+  const batch = idQueue.splice(0, 100);
+  if (idQueue.length) idTimer = setTimeout(flushIds, 50);
+  // Each note shows as soon as the first relay has it, not when the slowest one is done.
+  const waiting = new Map(batch.map((b) => [b.id, b.resolve]));
+  pool.subscribeManyEose(idRelays, { ids: batch.map((b) => b.id) }, {
+    maxWait: 5000,
+    onevent(e) {
+      const resolve = waiting.get(e.id);
+      if (!resolve) return;
+      waiting.delete(e.id);
+      resolve(e);
+    },
+    onclose() {
+      for (const resolve of waiting.values()) resolve(null);
+    },
+  });
+}
+
+export function fetchEvent(id: string, relays: string[]): Promise<NostrEvent | null> {
+  let p = eventCache.get(id);
+  if (!p) {
+    p = new Promise((resolve) => {
+      idQueue.push({ id, resolve });
+      idRelays = relays;
+      if (!idTimer) idTimer = setTimeout(flushIds, 150);
+    });
+    eventCache.set(id, p);
+    p.then((e) => {
+      if (!e) eventCache.delete(id);
+    });
+  }
+  return p;
+}
+
+/** undefined while loading, null when not found. */
+export function useEvent(id: string | undefined, relays: string[]): NostrEvent | null | undefined {
+  const [found, setFound] = useState<{ id: string; event: NostrEvent | null } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    fetchEvent(id, relays).then((event) => alive && setFound({ id, event }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return id && found?.id === id ? found.event : undefined;
+}
+
+/** NIP-10: the event this note replies to (marked "reply", else "root", else last e tag). */
+export function replyTarget(event: NostrEvent): { root?: string; reply?: string } {
+  const e = event.tags.filter((t) => t[0] === 'e' && t[1]);
+  const root = e.find((t) => t[3] === 'root')?.[1];
+  const reply = e.find((t) => t[3] === 'reply')?.[1];
+  if (root || reply) return { root: root ?? reply, reply: reply ?? root };
+  if (!e.length) return {};
+  return { root: e[0][1], reply: e[e.length - 1][1] };
+}

@@ -1,0 +1,42 @@
+# Zapstore listing for Fujin Air (published with zsp, https://zapstore.dev)
+# Before each release: copy the signed arm64 release APK to dist/zapstore/fujin-air.apk
+repository: https://github.com/gitraijin/Fujin-Air
+release_source: ./dist/zapstore/fujin-air.apk
+metadata_sources: []
+
+name: Fujin Air
+summary: A Nostr client for Android. Read, write, zap and chat, in your language and your colours.
+description: |
+  Fujin Air (風神, the wind god and Raijin's brother) is the Nostr client of the RaijinHub family, next to Raijin Wallet.
+
+  - **Feeds**: your circle and everyone, threads with nesting, quotes as cards, reposts, long notes folded with "Show more"
+  - **Reading view** everywhere: text size, serif or sans serif, line spacing, and a light, sepia or night background
+  - **Articles** (NIP-23) with reading bookmarks that bring you back to where you stopped
+  - **Pictures** open full screen: pinch or double tap to zoom, swipe through, share only the picture or the video
+  - **Private messages** (NIP-17, old NIP-04 read): known contacts and new requests apart, shown in the notices too
+  - **Notifications** while connected in the background: messages, replies, zaps, reactions, reposts, each switchable; message text stays off the lock screen unless you want it
+  - **Zaps** (NIP-57) with Nostr Wallet Connect or any Lightning wallet, quick zap with a tap
+  - **Groups** (NIP-29) with join, chat, replies and reactions
+  - **Signer apps**: log in with Kinko or Amber on the phone (NIP-55) or with a bunker (NIP-46); or keep the key in the Android Keystore
+  - Several accounts, profile editing with Blossom uploads, bookmarks, mute list, reports
+  - Discover: search, news, live streams, podcasts and runs
+  - **Tor** built in: only relays, or everything including pictures
+  - **Translation** of notes, off by default: on the phone with Google ML Kit (it sends usage data to Google, never your text), or with your own LibreTranslate server or DeepL key
+  - Eleven themes and your own accent colour
+  - Nine languages: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Russian
+
+  No ads, no tracking by us, no investors. Fujin Air is beta software.
+license: AGPL-3.0-only
+website: https://raijinhub.com/fujin/
+tags: [nostr, social, client, zaps, nip17, nip29, lightning, tor]
+icon: ./assets/images/icon.png
+images:
+  - ./assets/zapstore/01-home.png
+  - ./assets/zapstore/02-article.png
+  - ./assets/zapstore/03-reader.png
+  - ./assets/zapstore/04-messages.png
+  - ./assets/zapstore/05-notifications.png
+  - ./assets/zapstore/06-profile.png
+  - ./assets/zapstore/07-thread.png
+  - ./assets/zapstore/08-viewer.png
+supported_nips: ["01", "02", "04", "05", "10", "17", "18", "19", "21", "22", "23", "25", "27", "29", "42", "44", "46", "47", "50", "51", "52", "53", "55", "56", "57", "59", "65", "92"]

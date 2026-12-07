@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.raijin'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.fujintranslate"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    // Applied to the app's release build: keeps ML Kit's parts from being stripped.
+    consumerProguardFiles 'proguard-rules.pro'
+  }
+}
+
+dependencies {
+  // On-device translation and language detection (Google ML Kit). Models are
+  // downloaded once per language (~30 MB) and then work offline.
+  implementation 'com.google.mlkit:translate:17.0.3'
+  implementation 'com.google.mlkit:language-id:17.0.6'
+}
