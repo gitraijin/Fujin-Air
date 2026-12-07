@@ -13,6 +13,7 @@ import { ReaderBackground } from '@/components/ReaderOptions';
 import { ReactionLayer } from '@/components/ReactionLayer';
 import { AccountProvider, useAccount } from '@/nostr/account';
 import { AudioProvider } from '@/media/audio';
+import { LiveFloat, LiveProvider } from '@/media/live';
 import { StormProvider } from '@/storm/storm';
 import { DmProvider } from '@/nostr/dm';
 import { PreferencesProvider, usePreferences } from '@/preferences/PreferencesContext';
@@ -51,9 +52,11 @@ export default function RootLayout() {
             <DmProvider>
               <StormProvider>
               <AudioProvider>
+              <LiveProvider>
               <ReaderBackground>
               <App />
               </ReaderBackground>
+              </LiveProvider>
               </AudioProvider>
               </StormProvider>
             </DmProvider>
@@ -81,6 +84,7 @@ function App() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }} />
+      <LiveFloat />
       <ReactionLayer />
       <BackgroundService />
       <EventNotifier />

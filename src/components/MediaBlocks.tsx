@@ -2,11 +2,13 @@ import { NetImage as Image } from '@/components/NetImage';
 import { useEvent } from 'expo';
 import { type SourceLoadEventPayload, useVideoPlayer, type VideoPlayer, VideoView } from 'expo-video';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { hostOf } from '@/lib/link-preview';
 import { useAudio } from '@/media/audio';
+import { type LiveTrack, useLive } from '@/media/live';
 import { shareMedia } from '@/media/share';
 import { useNoteVisible } from '@/media/visibility';
 import { torAvailable, useTorMode } from '@/net/tor';
@@ -37,23 +39,47 @@ function clock(seconds: number): string {
  * when it plays by itself; plays only while `active`.
  */
 function Player({ url, active, muted: startMuted }: { url: string; active: boolean; muted: boolean }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const view = useRef<VideoView>(null);
-  const bar = useRef<ComponentRef<typeof View>>(null);
-  const barBox = useRef({ x: 0, width: 1 });
-  const [muted, setMuted] = useState(startMuted);
-  const [paused, setPaused] = useState(false);
-  const [shown, setShown] = useState(false);
-  const [full, setFull] = useState(false);
-  const [speed, setSpeed] = useState(1);
-  const [sharing, setSharing] = useState(false);
-  const [seeking, setSeeking] = useState<number | null>(null);
   const player = useVideoPlayer({ uri: url }, (p) => {
     p.loop = true;
     p.muted = startMuted;
     p.timeUpdateEventInterval = 0.25;
   });
+  return <PlayerView player={player} url={url} active={active} startMuted={startMuted} />;
+}
+
+/**
+ * The view and controls for a player. `shared`: the app-wide live player, which
+ * outlives this view (starts from its current state, sound stays as it is).
+ */
+export function PlayerView({
+  player,
+  url,
+  active,
+  startMuted,
+  shared = false,
+  initialPaused = false,
+  onPausedChange,
+}: {
+  player: VideoPlayer;
+  url: string;
+  active: boolean;
+  startMuted: boolean;
+  shared?: boolean;
+  initialPaused?: boolean;
+  onPausedChange?: (paused: boolean) => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const view = useRef<VideoView>(null);
+  const bar = useRef<ComponentRef<typeof View>>(null);
+  const barBox = useRef({ x: 0, width: 1 });
+  const [muted, setMuted] = useState(shared ? player.muted : startMuted);
+  const [paused, setPaused] = useState(initialPaused);
+  const [shown, setShown] = useState(false);
+  const [full, setFull] = useState(false);
+  const [speed, setSpeed] = useState(shared ? player.playbackRate : 1);
+  const [sharing, setSharing] = useState(false);
+  const [seeking, setSeeking] = useState<number | null>(null);
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { currentTime } = useEvent(player, 'timeUpdate', {
     currentTime: player.currentTime,
@@ -98,6 +124,7 @@ function Player({ url, active, muted: startMuted }: { url: string; active: boole
     if (playing) player.pause();
     else player.play();
     setPaused(playing);
+    onPausedChange?.(playing);
     if (!playing && muted && startMuted) setMuted(false);
     setShown(true);
     poke();
@@ -243,6 +270,49 @@ export function VideoBlock({ url, poster, label, live = false }: { url: string; 
       </View>
       <Text style={[styles.host, warned && styles.warn]} numberOfLines={2}>
         {warned ? t('tor.mediaDirect') : (label ?? hostOf(url))}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A live stream on its own screen, in the app-wide live player: leaving the
+ * screen keeps it playing in the floating window (see media/live). It starts
+ * by itself with autoplay on, unless another stream is already playing.
+ */
+export function LiveBlock({ track, label }: { track: LiveTrack; label?: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { autoplayVideos, t } = usePreferences();
+  const live = useLive();
+  const focused = useIsFocused();
+  const torMode = useTorMode();
+  const direct = torAvailable && torMode === 'all';
+  const [warned, setWarned] = useState(false);
+  const mine = live.track?.url === track.url;
+  const { dock, start } = live;
+  const busy = live.track !== null;
+
+  // While this screen is in front it shows the stream itself, not the floating window.
+  useEffect(() => (focused ? dock(track.url) : undefined), [focused, dock, track.url]);
+  const [auto] = useState(() => autoplayVideos && !direct && !busy);
+  useEffect(() => {
+    if (auto) start(track);
+    // Only once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto]);
+
+  // Only the focused screen holds the view: the floating window takes the player when it leaves.
+  if (mine && focused)
+    return <PlayerView player={live.player} url={track.url} active={!live.paused} startMuted={false} shared initialPaused={live.paused} onPausedChange={live.setPaused} />;
+  return (
+    <Pressable style={styles.video} onPress={() => (direct && !warned ? setWarned(true) : start(track))} accessibilityRole="button" accessibilityLabel="Play video">
+      {track.poster ? <PosterImage uri={track.poster} /> : null}
+      <View style={[styles.bigPlay, { backgroundColor: colors.primary }]}>
+        <Text style={[styles.bigPlayText, { color: colors.onPrimary }]}>▶</Text>
+      </View>
+      <Text style={[styles.host, warned && styles.warn]} numberOfLines={2}>
+        {warned ? t('tor.mediaDirect') : (label ?? hostOf(track.url))}
       </Text>
     </Pressable>
   );

@@ -6,7 +6,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { cachedLive } from '@/components/live-cache';
-import { VideoBlock } from '@/components/MediaBlocks';
+import { LiveBlock } from '@/components/MediaBlocks';
 import { Header, Input, Mono, Screen } from '@/components/ui';
 import { ZapSheet } from '@/components/ZapSheet';
 import { useKeyboardVisible } from '@/lib/keyboard';
@@ -104,7 +104,10 @@ export default function LiveScreen() {
         <Header title={stream?.title ?? t('discover.live')} />
       </View>
       {stream?.stream ? (
-        <VideoBlock live url={stream.stream} poster={stream.image ?? undefined} label={stream.status === 'live' ? `● ${t('discover.live')}` : t('discover.planned')} />
+        <LiveBlock
+          track={{ url: stream.stream, title: stream.title || displayName(host, shortNpub(stream.host)), poster: stream.image ?? undefined, naddr: naddr }}
+          label={stream.status === 'live' ? `● ${t('discover.live')}` : t('discover.planned')}
+        />
       ) : (
         <View style={styles.noStream}>
           <Text style={styles.meta}>{stream ? t('discover.noStream') : '…'}</Text>
