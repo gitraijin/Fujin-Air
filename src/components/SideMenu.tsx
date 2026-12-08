@@ -169,7 +169,9 @@ export function SideMenu() {
   const following = Math.max(0, follows.length - 1);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={open ? 'auto' : 'none'}>
+    // Its own layer above the tab bar (absolutely placed since auto-hide; on Android
+    // it would draw over the panel's footer and the backdrop otherwise).
+    <View style={[StyleSheet.absoluteFill, styles.layer]} pointerEvents={open ? 'auto' : 'none'}>
       <Animated.View style={[styles.backdrop, { opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSideMenu} accessibilityLabel={t('common.back')} />
       </Animated.View>
@@ -279,6 +281,7 @@ export function SideMenu() {
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
+    layer: { zIndex: 50, elevation: 50 },
     backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
     panel: {
       position: 'absolute',
