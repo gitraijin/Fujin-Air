@@ -18,7 +18,7 @@ import { fonts, makeStyles, space, useTheme } from '@/theme';
 const SPEEDS = [1, 1.25, 1.5, 2];
 
 /** The player is a native object, changed by assignment (outside the component for the React Compiler). */
-function configure(player: VideoPlayer, values: Partial<Pick<VideoPlayer, 'muted' | 'playbackRate' | 'currentTime'>>) {
+function configure(player: VideoPlayer, values: Partial<Pick<VideoPlayer, 'muted' | 'playbackRate' | 'currentTime' | 'staysActiveInBackground' | 'showNowPlayingNotification'>>) {
   Object.assign(player, values);
 }
 const HIDE_MS = 2500;
@@ -39,7 +39,8 @@ function clock(seconds: number): string {
  * when it plays by itself; plays only while `active`.
  */
 function Player({ url, active, muted: startMuted }: { url: string; active: boolean; muted: boolean }) {
-  const player = useVideoPlayer({ uri: url }, (p) => {
+  // The title shows in the media notification while it plays in the background.
+  const player = useVideoPlayer({ uri: url, metadata: { title: hostOf(url), artist: 'Fujin Air' } }, (p) => {
     p.loop = true;
     p.muted = startMuted;
     p.timeUpdateEventInterval = 0.25;
@@ -74,7 +75,8 @@ export function PlayerView({
   const bar = useRef<ComponentRef<typeof View>>(null);
   const barBox = useRef({ x: 0, width: 1 });
   const [muted, setMuted] = useState(shared ? player.muted : startMuted);
-  const [paused, setPaused] = useState(initialPaused);
+  // A shared player may have been paused from outside (the media notification): start from that.
+  const [paused, setPaused] = useState(() => initialPaused || (shared && player.status === 'readyToPlay' && !player.playing));
   const [shown, setShown] = useState(false);
   const [full, setFull] = useState(false);
   const [speed, setSpeed] = useState(shared ? player.playbackRate : 1);
@@ -97,6 +99,16 @@ export function PlayerView({
   useEffect(() => {
     configure(player, { muted });
   }, [muted, player]);
+  // A video you listen to (sound on) goes on with another app in front, with
+  // the media notification; a muted one stops there. The live player always does.
+  useEffect(() => {
+    if (!shared) configure(player, { staysActiveInBackground: !muted, showNowPlayingNotification: !muted });
+  }, [muted, player, shared]);
+  // Two sounds at once help nobody: a video turned audible pauses the live stream.
+  const live = useLive();
+  const quietLive = () => {
+    if (!shared && live.track && !live.paused) live.setPaused(true);
+  };
   useEffect(() => {
     configure(player, { playbackRate: speed });
   }, [speed, player]);
@@ -126,6 +138,7 @@ export function PlayerView({
     setPaused(playing);
     onPausedChange?.(playing);
     if (!playing && muted && startMuted) setMuted(false);
+    if (!playing && (!muted || startMuted)) quietLive();
     setShown(true);
     poke();
   };
@@ -201,7 +214,8 @@ export function PlayerView({
               style={styles.chip}
               hitSlop={6}
               onPress={() => {
-                setMuted((m) => !m);
+                if (muted) quietLive();
+                setMuted(!muted);
                 poke();
               }}
               accessibilityRole="button"
@@ -236,7 +250,11 @@ export function PlayerView({
         </View>
       ) : muted ? (
         // Hidden controls: the sound button stays, a muted video should not need two taps.
-        <Pressable style={[styles.chip, styles.soundCorner]} hitSlop={10} onPress={() => setMuted(false)} accessibilityRole="button" accessibilityLabel="Sound on">
+        <Pressable style={[styles.chip, styles.soundCorner]} hitSlop={10} onPress={() => {
+            quietLive();
+            setMuted(false);
+          }}
+          accessibilityRole="button" accessibilityLabel="Sound on">
           <Icon name="muted" color="#FFFFFF" size={18} />
         </Pressable>
       ) : null}

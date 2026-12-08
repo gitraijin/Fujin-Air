@@ -30,8 +30,11 @@ type LiveValue = {
 const LiveContext = createContext<LiveValue | null>(null);
 
 export function LiveProvider({ children }: { children: ReactNode }) {
+  // Goes on with another app in front or the screen locked, with the media notification.
   const player = useVideoPlayer(null, (p) => {
     p.timeUpdateEventInterval = 0.25;
+    p.staysActiveInBackground = true;
+    p.showNowPlayingNotification = true;
   });
   const [track, setTrack] = useState<LiveTrack | null>(null);
   const [paused, setPausedState] = useState(false);
@@ -40,7 +43,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     (next: LiveTrack) => {
       setTrack((cur) => {
-        if (cur?.url !== next.url) player.replace({ uri: next.url });
+        if (cur?.url !== next.url) player.replace({ uri: next.url, metadata: { title: next.title, artist: 'Fujin Air Live', artwork: next.poster } });
         return next;
       });
       setPausedState(false);
