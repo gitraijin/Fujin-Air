@@ -192,7 +192,14 @@ function NoteContentBody({
             <Fragment key={i}>
               {piece.card}
               {!isBlank(piece.text) ? (
-                <Text style={textOnly ? styles.brief : styles.text} numberOfLines={numberOfLines} selectable={!textOnly}>
+                // Keyed by the note: a selectable text on Android keeps painting the old
+                // text when a recycled feed row only gets new children (ghost lines over
+                // the new note). A new key makes it a fresh view for every note.
+                <Text
+                  key={`${i}:${content}`}
+                  style={textOnly ? styles.brief : styles.text}
+                  numberOfLines={numberOfLines}
+                  selectable={!textOnly}>
                   {piece.text}
                 </Text>
               ) : null}
