@@ -1,6 +1,7 @@
 import type { Filter } from 'nostr-tools/filter';
 import type { NostrEvent } from 'nostr-tools/pure';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { cachedFeed, cacheEvents } from '@/lib/cache';
 
@@ -47,12 +48,24 @@ export type FeedOptions = {
 /** With `keep`, one loadMore gathers at least this many accepted events (or gives up after KEEP_ROUNDS pages). */
 const KEEP_WANT = 30;
 const KEEP_ROUNDS = 5;
+/**
+ * A live subscription can die quietly (the phone slept, the network changed,
+ * a relay dropped the socket without a word): every so often, and whenever the
+ * app comes back to the front, the feed asks once for what is newer than what
+ * it has. Overlap catches notes stamped a little in the past.
+ */
+const CATCH_UP_SECONDS = 60;
+const CATCH_UP_OVERLAP = 120;
+/** Back from the background after this long: catch up at once. */
+const RESUME_AFTER_MS = 5000;
 
 export function useFeed(filter: Filter | null, relays: string[], options: FeedOptions = {}) {
   const { mode = 'stream', page = PAGE, pollSeconds = 60, around, noCache = false, keep } = options;
   const key = filter ? JSON.stringify(filter) + relays.join(',') : '';
   const [state, setState] = useState<FeedState>({ key: '', events: [], pending: [], loading: false, exhausted: false });
   const seen = useRef(new Set<string>());
+  // Asks the relays for what is newer than the newest note known (set by the effect below).
+  const catchUpRef = useRef<() => Promise<void>>(async () => {});
   // The oldest time loaded so far, kept or not: with `keep`, paging goes on from there.
   const oldest = useRef(Infinity);
   // State of another filter is never shown: a new key starts empty and loading.
@@ -90,10 +103,13 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
       update((s) => ({ ...s, events: [...events, ...s.events].sort(byTime), loading: false }));
     };
     let newestShown = 0;
+    // The newest note time seen (never ahead of the clock: some notes are stamped in the future).
+    let newestKnown = 0;
     const addPending = (events: NostrEvent[]) => {
       const fresh = events.filter((e) => !seen.current.has(e.id) && accepted(e));
       if (!fresh.length) return;
       fresh.forEach((e) => seen.current.add(e.id));
+      newestKnown = Math.min(Math.floor(Date.now() / 1000), Math.max(newestKnown, ...fresh.map((e) => e.created_at)));
       cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
       // Late answers of slow relays are not "new": they go quietly into the list.
       const newer = fresh.filter((e) => e.created_at > newestShown);
@@ -126,6 +142,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
     let settled = false;
     const onevent = (event: NostrEvent) => {
       if (!live) oldest.current = Math.min(oldest.current, event.created_at);
+      newestKnown = Math.min(Math.floor(Date.now() / 1000), Math.max(newestKnown, event.created_at));
       if (!accepted(event)) {
         seen.current.add(event.id);
         return;
@@ -155,23 +172,46 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
       if (initial.length) goLive();
     }, EARLY_MS);
     const fallback = setTimeout(settle, 8000);
-    let since = Math.floor(Date.now() / 1000);
-    const poller =
-      mode === 'poll'
-        ? setInterval(async () => {
-            const from = since;
-            since = Math.floor(Date.now() / 1000);
-            const events = await pool.querySync(relays, { ...filter, since: from, limit: 10 }, { maxWait: 5000 }).catch(() => []);
-            if (alive) addPending(events);
-          }, pollSeconds * 1000)
-        : null;
+    let catching = false;
+    const catchUp = async () => {
+      if (!alive || catching || !live) return;
+      catching = true;
+      try {
+        const now = Math.floor(Date.now() / 1000);
+        const from = Math.min(newestKnown || now, now) - CATCH_UP_OVERLAP;
+        const events = await pool.querySync(relays, { ...filter, since: from, limit: Math.min(page, 50) }, { maxWait: 5000 }).catch(() => []);
+        if (alive) addPending(events);
+      } finally {
+        catching = false;
+      }
+    };
+    catchUpRef.current = catchUp;
+    const poller = setInterval(() => AppState.currentState === 'active' && catchUp(), (mode === 'poll' ? pollSeconds : CATCH_UP_SECONDS) * 1000);
+    // Back in the front after a while: relays may have hung up meanwhile.
+    let leftAt = 0;
+    const appSub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') {
+        if (!leftAt) leftAt = Date.now();
+        return;
+      }
+      const away = leftAt ? Date.now() - leftAt : 0;
+      leftAt = 0;
+      if (away <= RESUME_AFTER_MS) return;
+      catchUp();
+      // Sockets that died while away are only noticed by the next ping: ask once more after that.
+      resumeTimer = setTimeout(catchUp, 20_000);
+    });
+    let resumeTimer: ReturnType<typeof setTimeout> | null = null;
     return () => {
       alive = false;
       clearTimeout(fallback);
       clearTimeout(early);
       if (lateTimer) clearTimeout(lateTimer);
       if (quietTimer) clearTimeout(quietTimer);
-      if (poller) clearInterval(poller);
+      clearInterval(poller);
+      if (resumeTimer) clearTimeout(resumeTimer);
+      appSub.remove();
+      catchUpRef.current = async () => {};
       sub.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -221,10 +261,17 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, current.loading, current.exhausted, current.events, update]);
 
+  /** Pull to refresh: whatever the relays have that is newer, then shown at once. */
+  const refresh = useCallback(async () => {
+    await catchUpRef.current();
+    showNew();
+  }, [showNew]);
+
   return {
     events: current.events,
     pending: current.pending.length,
     showNew,
+    refresh,
     loadMore,
     loading: current.loading,
     exhausted: current.exhausted,

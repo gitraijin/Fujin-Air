@@ -15,7 +15,8 @@ import { makeStyles, useTheme } from '@/theme';
 export type Anchor = { x: number; y: number; width: number; height: number };
 
 type Picker = { anchor: Anchor; options: string[]; onPick: (emoji: string) => void };
-type Burst = { id: number; x: number; y: number; emoji: string; zap?: string };
+/** `others`: emojis other people already reacted with; they fly out with yours. */
+type Burst = { id: number; x: number; y: number; emoji: string; zap?: string; others?: string[] };
 
 let picker: Picker | null = null;
 let bursts: Burst[] = [];
@@ -42,9 +43,15 @@ function closePicker() {
   emit();
 }
 
-/** Plays the burst for `emoji` centred on an anchor. */
-export function burst(anchor: Anchor, emoji: string) {
-  const b = { id: nextId++, x: anchor.x + anchor.width / 2, y: anchor.y + anchor.height / 2, emoji: reactionGlyph(emoji) };
+/** Plays the burst for `emoji` centred on an anchor; `others` (emojis the note already got) fly along. */
+export function burst(anchor: Anchor, emoji: string, others: string[] = []) {
+  const b = {
+    id: nextId++,
+    x: anchor.x + anchor.width / 2,
+    y: anchor.y + anchor.height / 2,
+    emoji: reactionGlyph(emoji),
+    others: others.map(reactionGlyph),
+  };
   bursts = [...bursts, b];
   emit();
   setTimeout(() => {
@@ -284,8 +291,9 @@ function EmojiBurstView({ burst: b }: { burst: Burst }) {
           },
         ]}
       />
-      {/* Small copies flying outwards */}
+      {/* Small copies flying outwards, mixed with what others reacted with */}
       {Array.from({ length: PARTICLES }, (_, i) => {
+        const mix = b.others?.length ? [b.emoji, ...b.others] : [b.emoji];
         const a = (i / PARTICLES) * Math.PI * 2 - Math.PI / 2;
         const d = 52 + (i % 2) * 14;
         return (
@@ -304,7 +312,7 @@ function EmojiBurstView({ burst: b }: { burst: Burst }) {
                 ],
               },
             ]}>
-            {b.emoji}
+            {mix[i % mix.length]}
           </Animated.Text>
         );
       })}

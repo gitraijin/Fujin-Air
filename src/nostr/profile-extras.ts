@@ -89,3 +89,33 @@ export function useNip05Verified(address: string | undefined, pubkey: string): b
   const key = address ? `${address}|${pubkey}` : null;
   return useAsync(key, () => memo(nip05Cache, key!, () => nip05.isValid(pubkey, address as `${string}@${string}`)));
 }
+
+/**
+ * Relays that answer NIP-45 COUNT for contact lists (tested 2026-12-13). Each
+ * only knows the lists it stores, so the biggest answer is the best guess.
+ */
+const COUNT_RELAYS = ['wss://relay.ditto.pub', 'wss://relay.primal.net', 'wss://relay.damus.io', 'wss://offchain.pub', 'wss://nostr.bitcoiner.social'];
+const COUNT_WAIT_MS = 7000;
+const followerCounts = new Map<string, Promise<number | null>>();
+
+async function countAt(url: string, pubkey: string): Promise<number | null> {
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), COUNT_WAIT_MS));
+  const ask = (async () => {
+    const relay = await pool.ensureRelay(url, { connectionTimeout: 4000 });
+    // (a relay without COUNT answers CLOSED or NOTICE and never resolves: the timeout ends it)
+    const n = await relay.count([{ kinds: [3], '#p': [pubkey] }], {});
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+  })().catch(() => null);
+  return Promise.race([ask, timeout]);
+}
+
+/** How many accounts follow this pubkey (NIP-45 COUNT on several relays, the largest answer). */
+export function useFollowerCount(pubkey: string | undefined): number | null | undefined {
+  return useAsync(pubkey ?? null, () =>
+    memo(followerCounts, pubkey!, async () => {
+      const answers = await Promise.all(COUNT_RELAYS.map((url) => countAt(url, pubkey!)));
+      const known = answers.filter((n): n is number => n !== null);
+      return known.length ? Math.max(...known) : null;
+    }),
+  );
+}

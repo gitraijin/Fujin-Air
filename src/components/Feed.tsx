@@ -4,7 +4,7 @@ import { router, useIsFocused } from 'expo-router';
 import type { Filter } from 'nostr-tools/filter';
 import type { NostrEvent } from 'nostr-tools/pure';
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useAccount } from '@/nostr/account';
@@ -133,7 +133,7 @@ export function Feed({
     // The grid keeps only notes with a picture already while loading, in bigger pages.
     return gallery ? { ...base, page: 120, keep: hasPicture } : base;
   }, [options, anchorPos, gallery]);
-  const { events: all, pending, showNew, loadMore, loading, exhausted } = useFeed(anchorPos === undefined ? null : filter, relays, feedOptions);
+  const { events: all, pending, showNew, refresh, loadMore, loading, exhausted } = useFeed(anchorPos === undefined ? null : filter, relays, feedOptions);
   const { muted } = useAccount();
   const listRef = useRef<FlashListRef<NostrEvent>>(null);
   const offset = useRef(0);
@@ -156,6 +156,12 @@ export function Feed({
   }, [showNew]);
 
   useEffect(() => (tab ? onTabReselect(tab, toTop) : undefined), [tab, toTop]);
+  // Pull down at the top: ask the relays for what is new and show it.
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    refresh().finally(() => setRefreshing(false));
+  }, [refresh]);
   // A grid with only a few pictures does not reach its end to load more: fill it up.
   useEffect(() => {
     if (gallery && filter && !loading && !exhausted && all.length < 30) loadMore();
@@ -254,6 +260,18 @@ export function Feed({
         // The grid is scrolled fast: draw further ahead so no empty squares show.
         drawDistance={gallery ? 2000 : undefined}
         renderItem={({ item }) => (gallery ? <Thumb event={item} /> : render ? render(item) : <NoteCard event={item} />)}
+        refreshControl={
+          filter ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              progressViewOffset={insetTop}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+              progressBackgroundColor={colors.surface}
+            />
+          ) : undefined
+        }
         onEndReached={loadMore}
         // The grid moves fast (three pictures a row): start loading well before the end.
         onEndReachedThreshold={gallery ? 2 : 0.6}

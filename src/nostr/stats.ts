@@ -25,7 +25,7 @@ export type NoteStats = {
   likedBy: ReadonlySet<string>;
   /** What each pubkey reacted with ("+" for a plain like). */
   reactions: ReadonlyMap<string, string>;
-  /** Up to three most used emoji reactions (plain likes and custom :shortcodes: left out). */
+  /** Up to six most used emoji reactions, most used first (plain likes and custom :shortcodes: left out). */
   topEmojis: string[];
   repostedBy: ReadonlySet<string>;
 };
@@ -70,7 +70,7 @@ function topEmojis(likes: Map<string, string>): string[] {
   for (const c of likes.values()) if (isEmojiReaction(c)) counts.set(c, (counts.get(c) ?? 0) + 1);
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
+    .slice(0, 6)
     .map(([c]) => c);
 }
 

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { NostrEvent } from 'nostr-tools/pure';
-import { createContext, memo, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { languageName } from '@/i18n';
@@ -8,14 +8,15 @@ import { shortAge } from '@/lib/time';
 import { useAccount } from '@/nostr/account';
 import { replyTarget, useEvent } from '@/nostr/feed';
 import { shortNpub } from '@/nostr/keys';
+import { uniq } from '@/nostr/pool';
+import { BOOTSTRAP_RELAYS } from '@/nostr/relays';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { usePreferences } from '@/preferences/PreferencesContext';
-import { fonts, makeStyles, space } from '@/theme';
+import { fonts, makeStyles, space, useTheme } from '@/theme';
 import { knownLanguage, skipTranslation, translateNote } from '@/translate/translate';
 import type { TranslationResult } from '@/translate/types';
 
 import { Avatar } from './Avatar';
-import { EmbeddedNote } from './EmbeddedNote';
 import { NoteActions } from './NoteActions';
 import { NoteContent } from './NoteContent';
 import { NoteMenu } from './NoteMenu';
@@ -81,17 +82,40 @@ function NoteBody({ note, current, onReply, repost }: { note: NostrEvent; curren
   const { t, lang } = usePreferences();
   const profile = useProfile(note.pubkey);
   const reposter = useProfile(repost?.pubkey);
+  const { readRelays } = useAccount();
   const parent = replyTarget(note);
-  const parentEvent = useEvent(parent.reply, useAccount().readRelays);
+  // The relay the reply names for its parent comes first: often the only one that has it.
+  const hint = (id?: string) => {
+    const url = note.tags.find((t) => t[0] === 'e' && t[1] === id)?.[2];
+    return url && /^wss?:\/\//.test(url) ? [url] : [];
+  };
+  const parentHint = hint(parent.reply).join();
+  const rootHint = hint(parent.root).join();
+  const parentRelays = useMemo(
+    () => uniq([...(parentHint ? [parentHint] : []), ...(rootHint ? [rootHint] : []), ...readRelays, ...BOOTSTRAP_RELAYS]),
+    [parentHint, rootHint, readRelays],
+  );
+  const parentEvent = useEvent(parent.reply, parentRelays);
+  // Deeper in a thread: the note that started it shows on top as well.
+  const rootId = parent.root && parent.root !== parent.reply ? parent.root : undefined;
   const parentProfile = useProfile(parentEvent?.pubkey);
   const shown = useContext(ParentShown);
-  const parentCard = !!parent.reply && !current && shown !== 'all' && !shown.includes(parent.reply);
+  // In feeds a reply shows the note it answers above it (the thread screen lists the parents itself).
+  const parentAbove = !!parent.reply && !current && shown !== 'all' && !shown.includes(parent.reply) && !!parentEvent;
+  const rootEvent = useEvent(parentAbove ? rootId : undefined, parentRelays);
+  const rootAbove = parentAbove && !!rootEvent && !(shown as string[]).includes(rootEvent.id);
+  // More notes between the start and the note answered here (not shown, the thread has them).
+  const gap = rootAbove && replyTarget(parentEvent!).reply !== rootEvent!.id;
   const open = () => {
     if (!current) router.push({ pathname: '/note/[id]', params: { id: note.id } });
   };
   const toProfile = (pubkey: string) => router.push({ pathname: '/profile/[pubkey]', params: { pubkey } });
 
   return (
+    <View>
+      {rootAbove ? <ParentAbove parent={rootEvent!} /> : null}
+      {gap ? <ThreadGap id={parentEvent!.id} /> : null}
+      {parentAbove ? <ParentAbove parent={parentEvent!} /> : null}
     <View style={styles.row}>
       {repost ? (
         <View style={styles.avatarStack}>
@@ -127,7 +151,7 @@ function NoteBody({ note, current, onReply, repost }: { note: NostrEvent; curren
             <View style={styles.fill} />
             <NoteMenu note={note} />
           </View>
-          {parent.reply && !parentCard ? (
+          {parent.reply && !parentAbove ? (
             <Text style={styles.meta} numberOfLines={1}>
               {t('note.replyingTo', {
                 name: parentEvent ? displayName(parentProfile, shortNpub(parentEvent.pubkey)) : '…',
@@ -135,8 +159,6 @@ function NoteBody({ note, current, onReply, repost }: { note: NostrEvent; curren
             </Text>
           ) : null}
         </Pressable>
-        {/* In feeds a reply shows the note it answers as a card above it (the thread screen lists the parents itself). */}
-        {parentCard ? <EmbeddedNote id={parent.reply!} parent /> : null}
         {/* Tapping the text opens the thread; links, mentions and hashtags inside keep their own action. */}
         <Pressable onPress={open} disabled={current}>
           <TranslatedContent note={note} collapse={!current} />
@@ -144,6 +166,57 @@ function NoteBody({ note, current, onReply, repost }: { note: NostrEvent; curren
         <NoteActions note={note} onReply={onReply} />
       </View>
     </View>
+    </View>
+  );
+}
+
+/** Between the start of a thread and the note answered: more replies, tap to see them all. */
+function ThreadGap({ id }: { id: string }) {
+  const styles = useStyles();
+  const { t } = usePreferences();
+  return (
+    <Pressable style={styles.parentRow} onPress={() => router.push({ pathname: '/note/[id]', params: { id } })}>
+      <View style={styles.parentSide}>
+        <View style={styles.gapDots}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={styles.gapDot} />
+          ))}
+        </View>
+      </View>
+      <Text style={styles.gapText}>{t('note.moreInThread')}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * The note a reply answers, as its own row right above it: picture, name,
+ * time and text (long ones cut), joined to the reply by a line between the
+ * pictures. Tapping it opens the parent's thread.
+ */
+function ParentAbove({ parent }: { parent: NostrEvent }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { lang } = usePreferences();
+  const profile = useProfile(parent.pubkey);
+  const open = () => router.push({ pathname: '/note/[id]', params: { id: parent.id } });
+  return (
+    <Pressable style={styles.parentRow} onPress={open}>
+      <View style={styles.parentSide}>
+        <Pressable onPress={() => router.push({ pathname: '/profile/[pubkey]', params: { pubkey: parent.pubkey } })}>
+          <Avatar pubkey={parent.pubkey} />
+        </Pressable>
+        <View style={styles.threadLine} />
+      </View>
+      <View style={styles.parentMain}>
+        <View style={styles.head}>
+          <Text style={styles.name} numberOfLines={1}>
+            {displayName(profile, shortNpub(parent.pubkey))}
+          </Text>
+          <Text style={styles.age}>{shortAge(parent.created_at, undefined, lang)}</Text>
+        </View>
+        <NoteContent content={parent.content} collapse collapseHeight={180} fadeColor={colors.bg} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -231,6 +304,14 @@ const useStyles = makeStyles((colors) =>
     },
     highlight: { backgroundColor: colors.surface },
     row: { flexDirection: 'row', gap: 12 },
+    parentRow: { flexDirection: 'row', gap: 12, opacity: 0.92 },
+    // As wide as the avatar (42), the line runs down to the reply's picture.
+    parentSide: { width: 42, alignItems: 'center' },
+    threadLine: { flex: 1, width: 2, minHeight: 10, marginTop: 4, marginBottom: -2, borderRadius: 1, backgroundColor: colors.borderStrong },
+    parentMain: { flex: 1, gap: 4, paddingBottom: 10 },
+    gapDots: { paddingVertical: 4, gap: 4, alignItems: 'center' },
+    gapDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.borderStrong },
+    gapText: { alignSelf: 'center', color: colors.primary, fontSize: 13, fontFamily: fonts.medium, paddingBottom: 6 },
     main: { flex: 1, gap: 4 },
     head: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
     fill: { flex: 1 },

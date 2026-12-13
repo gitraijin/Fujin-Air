@@ -12,7 +12,8 @@ import { relativeTime } from '@/lib/time';
 import { useAccount } from '@/nostr/account';
 import { npubOf, shortNpub } from '@/nostr/keys';
 import { pool, uniq } from '@/nostr/pool';
-import { NETWORK_MAX, useFollowedByNetwork, useLastSeen, useNip05Verified } from '@/nostr/profile-extras';
+import { NETWORK_MAX, useFollowedByNetwork, useFollowerCount, useLastSeen, useNip05Verified } from '@/nostr/profile-extras';
+import { compact } from '@/nostr/stats';
 import { displayName, refreshProfile, useProfile } from '@/nostr/profiles';
 import { BOOTSTRAP_RELAYS, INDEXER_RELAYS } from '@/nostr/relays';
 import { usePreferences } from '@/preferences/PreferencesContext';
@@ -88,6 +89,7 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
   const isMuted = muted.includes(pubkey);
   const me = pubkey === account?.pubkey;
   const followingCount = useFollowingCount(pubkey);
+  const followerCount = useFollowerCount(pubkey);
   const network = useFollowedByNetwork(pubkey, me ? [] : follows, readRelays);
   const lastSeen = useLastSeen(pubkey, readRelays);
   const verified = useNip05Verified(profile?.nip05, pubkey);
@@ -245,7 +247,20 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
             </Text>
           </Pressable>
         ) : null}
-        {followingCount !== null ? <Mono style={styles.meta}>{t('profile.followingCount', { count: followingCount })}</Mono> : null}
+        {followingCount !== null || followerCount != null ? (
+          <View style={styles.counts}>
+            {followingCount !== null ? (
+              <Text style={styles.countText}>
+                <Text style={styles.countNumber}>{compact(followingCount)}</Text> {t('profile.following')}
+              </Text>
+            ) : null}
+            {followerCount != null ? (
+              <Text style={styles.countText}>
+                <Text style={styles.countNumber}>{compact(followerCount)}</Text> {t('profile.followers')}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
         {isMuted ? <Mono style={styles.muted}>{t('profile.mutedNote')}</Mono> : null}
       </View>
 
@@ -392,6 +407,9 @@ const useStyles = makeStyles((colors) =>
     keyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     key: { color: colors.textDim, fontFamily: fonts.regular, fontSize: 14, flexShrink: 1 },
     meta: { color: colors.textDim, fontSize: 13, fontFamily: fonts.regular },
+    counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: 2, marginTop: 2 },
+    countText: { color: colors.textDim, fontSize: 14, fontFamily: fonts.regular },
+    countNumber: { color: colors.text, fontFamily: fonts.bold },
     nip05: { fontFamily: fonts.medium, fontSize: 14, flexShrink: 1 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginVertical: 4 },
     chip: {

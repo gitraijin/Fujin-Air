@@ -13,7 +13,8 @@ import { fonts, makeStyles, space } from '@/theme';
 import { useWallet } from '@/zap/wallet';
 import { canZap, requestZapInvoice } from '@/zap/zap';
 
-import { burst, openReactionPicker, reactionGlyph, zapBurst } from './ReactionLayer';
+import { burst, openReactionPicker, zapBurst } from './ReactionLayer';
+import { EmojiTicker } from './EmojiTicker';
 import { ZapSheet } from './ZapSheet';
 
 /**
@@ -73,6 +74,8 @@ export function NoteActions({ note, onReply, small = false }: { note: NostrEvent
   const liked = myReaction !== undefined;
   const reposted = pending.repost || stats.repostedBy.has(me);
   const zappable = canSign && canZap(author) && note.pubkey !== me;
+  // What other people reacted with (yours shows on the button itself).
+  const received = stats.topEmojis.filter((e) => e !== myReaction);
 
   const repost = () => {
     if (!canSign || reposted) return;
@@ -86,7 +89,7 @@ export function NoteActions({ note, onReply, small = false }: { note: NostrEvent
   const react = (content: string) => {
     if (!canSign || liked) return;
     setPending((p) => ({ ...p, like: content }));
-    likeRef.current?.measureInWindow((x, y, width, height) => burst({ x, y, width, height }, content));
+    likeRef.current?.measureInWindow((x, y, width, height) => burst({ x, y, width, height }, content, received));
     publish({
       kind: 7,
       created_at: Math.floor(Date.now() / 1000),
@@ -99,7 +102,9 @@ export function NoteActions({ note, onReply, small = false }: { note: NostrEvent
 
   const pickReaction = () => {
     if (!canSign || liked) return;
-    likeRef.current?.measureInWindow((x, y, width, height) => openReactionPicker({ x, y, width, height }, reactions, react));
+    // Emojis others already used come first: joining in is one tap.
+    const options = [...new Set([...received.slice(0, 3), ...reactions])];
+    likeRef.current?.measureInWindow((x, y, width, height) => openReactionPicker({ x, y, width, height }, options, react));
   };
 
   const count = (n: number) => (n ? <Text style={styles.count}>{compact(n)}</Text> : null);
@@ -134,9 +139,7 @@ export function NoteActions({ note, onReply, small = false }: { note: NostrEvent
         ) : (
           <Text style={[styles.action, liked && styles.actionOn]}>{liked ? '♥' : '♡'}</Text>
         )}
-        {stats.topEmojis.filter((e) => e !== myReaction).length ? (
-          <Text style={styles.topEmojis}>{stats.topEmojis.filter((e) => e !== myReaction).slice(0, 2).map(reactionGlyph).join('')}</Text>
-        ) : null}
+        {received.length ? <EmojiTicker emojis={received} size={small ? 11 : 13} /> : null}
         {count(stats.likes)}
       </Pressable>
       <Pressable
@@ -189,7 +192,6 @@ const useStyles = makeStyles((colors) =>
     actionsSmall: { paddingTop: 2 },
     actionBox: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 64 },
     myEmoji: { fontSize: 17, lineHeight: 22 },
-    topEmojis: { fontSize: 12, lineHeight: 16, letterSpacing: -1 },
     count: { color: colors.textDim, fontSize: 12, fontFamily: fonts.regular },
     action: { color: colors.textDim, fontSize: 18 },
     actionOn: { color: colors.primary },

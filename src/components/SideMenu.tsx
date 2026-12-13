@@ -14,6 +14,8 @@ import { closeSideMenu, useSideMenuOpen } from '@/lib/side-menu';
 import { useAccount } from '@/nostr/account';
 import { shortNpub } from '@/nostr/keys';
 import { pool } from '@/nostr/pool';
+import { useFollowerCount } from '@/nostr/profile-extras';
+import { compact } from '@/nostr/stats';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { useT } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
@@ -147,6 +149,8 @@ export function SideMenu() {
     return () => sub.remove();
   }, [open]);
 
+  // Asked only once the menu is open (several relays are asked for it).
+  const followers = useFollowerCount(open ? account?.pubkey : undefined);
   if (!mounted && !open) return null;
   const go = (href: Item['href']) => {
     closeSideMenu();
@@ -197,6 +201,12 @@ export function SideMenu() {
                 ) : null}
                 <Text style={styles.sub}>
                   <Text style={styles.strong}>{following}</Text> {t('menu.following')}
+                  {followers != null ? (
+                    <>
+                      {'   '}
+                      <Text style={styles.strong}>{compact(followers)}</Text> {t('menu.followers')}
+                    </>
+                  ) : null}
                 </Text>
                 {canSign ? (
                   <TextInput
