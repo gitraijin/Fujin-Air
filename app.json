@@ -2,7 +2,7 @@
   "expo": {
     "name": "Fujin Air",
     "slug": "fujin",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fujin",
@@ -30,7 +30,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.raijin.fujin",
-      "versionCode": 7,
+      "versionCode": 8,
       "intentFilters": [
         {
           "action": "VIEW",
