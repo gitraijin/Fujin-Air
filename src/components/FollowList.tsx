@@ -42,16 +42,12 @@ export function FollowList({ pubkey, kind }: { pubkey: string | undefined; kind:
   const styles = useStyles();
   const { t } = usePreferences();
   const { follows } = useAccount();
-  const profile = useProfile(pubkey);
   const followingList = useFollowingList(kind === 'following' ? pubkey : undefined);
   const followerList = useFollowerList(kind === 'followers' ? pubkey : undefined);
   const list = kind === 'following' ? followingList : followerList;
-  const title = t(kind === 'following' ? 'follows.followingTitle' : 'follows.followersTitle', {
-    name: pubkey ? displayName(profile, shortNpub(pubkey)) : '',
-  });
   return (
     <Screen padded={false}>
-      <Header title={title} busy={list === undefined} />
+      <Header title={t(kind === 'following' ? 'follows.followingTitle' : 'follows.followersTitle')} busy={list === undefined} />
       {list === undefined ? (
         <Spinner size={56} />
       ) : list.length === 0 ? (
