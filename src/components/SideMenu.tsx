@@ -199,15 +199,30 @@ export function SideMenu() {
                     {profile.nip05}
                   </Text>
                 ) : null}
-                <Text style={styles.sub}>
-                  <Text style={styles.strong}>{following}</Text> {t('menu.following')}
+                <View style={styles.subRow}>
+                  <Pressable
+                    onPress={() =>
+                      go(() => ({ pathname: '/follows/[pubkey]', params: { pubkey: account.pubkey, list: 'following' } }) as Href)
+                    }
+                    hitSlop={6}
+                    accessibilityLabel={t('menu.following')}>
+                    <Text style={styles.sub}>
+                      <Text style={styles.strong}>{following}</Text> {t('menu.following')}
+                    </Text>
+                  </Pressable>
                   {followers != null ? (
-                    <>
-                      {'   '}
-                      <Text style={styles.strong}>{compact(followers)}</Text> {t('menu.followers')}
-                    </>
+                    <Pressable
+                      onPress={() =>
+                        go(() => ({ pathname: '/follows/[pubkey]', params: { pubkey: account.pubkey, list: 'followers' } }) as Href)
+                      }
+                      hitSlop={6}
+                      accessibilityLabel={t('menu.followers')}>
+                      <Text style={styles.sub}>
+                        <Text style={styles.strong}>{compact(followers)}</Text> {t('menu.followers')}
+                      </Text>
+                    </Pressable>
                   ) : null}
-                </Text>
+                </View>
                 {canSign ? (
                   <TextInput
                     style={styles.status}
@@ -308,6 +323,7 @@ const useStyles = makeStyles((colors) =>
     avatarRing: { alignSelf: 'flex-start', borderRadius: 40, borderWidth: 3, borderColor: colors.surface },
     name: { color: colors.text, fontFamily: fonts.bold, fontSize: 19, marginTop: space.xs },
     sub: { color: colors.textDim, fontFamily: fonts.regular, fontSize: 13 },
+    subRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
     strong: { color: colors.text, fontFamily: fonts.bold },
     status: {
       marginTop: space.sm,

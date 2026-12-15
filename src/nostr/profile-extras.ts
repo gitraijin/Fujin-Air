@@ -119,3 +119,48 @@ export function useFollowerCount(pubkey: string | undefined): number | null | un
     }),
   );
 }
+
+const followingLists = new Map<string, Promise<string[]>>();
+
+/** Whom this account follows: the p-tags of its newest contact list (kind 3). */
+export function useFollowingList(pubkey: string | undefined): string[] | undefined {
+  return useAsync(pubkey ?? null, () =>
+    memo(followingLists, pubkey!, async () => {
+      const e = await pool.get(uniq([...INDEXER_RELAYS, ...BOOTSTRAP_RELAYS]), { kinds: [3], authors: [pubkey!] }, { maxWait: 5000 });
+      if (!e) return [];
+      const out: string[] = [];
+      const seen = new Set<string>();
+      for (const tag of e.tags) {
+        if (tag[0] !== 'p' || !tag[1] || tag[1] === pubkey! || seen.has(tag[1])) continue;
+        seen.add(tag[1]);
+        out.push(tag[1]);
+      }
+      return out;
+    }),
+  );
+}
+
+const followerLists = new Map<string, Promise<string[]>>();
+/**
+ * How many of the most recent lists to show. Each list is big, and the same
+ * list arrives from several relays, so a full scan would freeze phones.
+ */
+const FOLLOWERS_MAX = 500;
+
+/** Who follows this account: the authors of kind-3 lists that tag it, newest first. */
+export function useFollowerList(pubkey: string | undefined): string[] | undefined {
+  return useAsync(pubkey ?? null, () =>
+    memo(followerLists, pubkey!, async () => {
+      const events = await pool.querySync(uniq([...INDEXER_RELAYS, ...BOOTSTRAP_RELAYS]), { kinds: [3], '#p': [pubkey!], limit: FOLLOWERS_MAX }, { maxWait: 6000 });
+      // Keep only the newest copy of each list (the same list comes from many relays).
+      const newest = new Map<string, number>();
+      for (const e of events) {
+        if (e.pubkey === pubkey!) continue;
+        if (!e.tags.some((tag) => tag[0] === 'p' && tag[1] === pubkey!)) continue;
+        const prev = newest.get(e.pubkey);
+        if (prev === undefined || e.created_at > prev) newest.set(e.pubkey, e.created_at);
+      }
+      return [...newest.entries()].sort((a, b) => b[1] - a[1]).slice(0, FOLLOWERS_MAX).map(([k]) => k);
+    }),
+  );
+}

@@ -120,6 +120,11 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
 
   const shortKey = (k: string) => `${k.slice(0, 14)}…${k.slice(-8)}`;
 
+  // Who follows who: the lists behind the numbers.
+  const openFollows = (kind: 'following' | 'followers') => {
+    router.push({ pathname: '/follows/[pubkey]', params: { pubkey, list: kind } });
+  };
+
   const header = (
     <View>
       <View style={styles.bannerWrap}>
@@ -250,14 +255,28 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
         {followingCount !== null || followerCount != null ? (
           <View style={styles.counts}>
             {followingCount !== null ? (
-              <Text style={styles.countText}>
-                <Text style={styles.countNumber}>{compact(followingCount)}</Text> {t('profile.following')}
-              </Text>
+              <Pressable
+                style={styles.count}
+                onPress={() => openFollows('following')}
+                hitSlop={8}
+                accessibilityRole="link"
+                accessibilityLabel={`${t('profile.following')} ${displayName(profile, shortNpub(pubkey))}`}>
+                <Text style={styles.countText}>
+                  <Text style={styles.countNumber}>{compact(followingCount)}</Text> {t('profile.following')}
+                </Text>
+              </Pressable>
             ) : null}
             {followerCount != null ? (
-              <Text style={styles.countText}>
-                <Text style={styles.countNumber}>{compact(followerCount)}</Text> {t('profile.followers')}
-              </Text>
+              <Pressable
+                style={styles.count}
+                onPress={() => openFollows('followers')}
+                hitSlop={8}
+                accessibilityRole="link"
+                accessibilityLabel={`${t('profile.followers')} ${displayName(profile, shortNpub(pubkey))}`}>
+                <Text style={styles.countText}>
+                  <Text style={styles.countNumber}>{compact(followerCount)}</Text> {t('profile.followers')}
+                </Text>
+              </Pressable>
             ) : null}
           </View>
         ) : null}
@@ -408,6 +427,7 @@ const useStyles = makeStyles((colors) =>
     key: { color: colors.textDim, fontFamily: fonts.regular, fontSize: 14, flexShrink: 1 },
     meta: { color: colors.textDim, fontSize: 13, fontFamily: fonts.regular },
     counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: 2, marginTop: 2 },
+    count: { paddingHorizontal: 2, paddingVertical: 2 },
     countText: { color: colors.textDim, fontSize: 14, fontFamily: fonts.regular },
     countNumber: { color: colors.text, fontFamily: fonts.bold },
     nip05: { fontFamily: fonts.medium, fontSize: 14, flexShrink: 1 },
