@@ -615,6 +615,10 @@ export const en = {
   'dm.request': 'Request',
   'viewer.share': 'Share',
   'viewer.shareFailed': 'Sharing did not work.',
+  'zap.viaSigner': 'Pays with the wallet in your signer app (Kinko). Without one there, the way from the wallet settings is used.',
+  'settings.signerPay': 'Pay through the signer app',
+  'settings.signerPayOn': 'Signer app first',
+  'settings.signerPayHelp': 'Kinko keeps your wallet and pays within the budget you gave Fujin Air there; larger payments ask in Kinko. If Kinko has no wallet, zaps go the way chosen above.',
 } as const;
 
 export type TKey = keyof typeof en;

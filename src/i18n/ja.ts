@@ -603,4 +603,8 @@ export const ja: Dict = {
   "dm.request": "リクエスト",
   "viewer.share": "共有",
   "viewer.shareFailed": "共有できませんでした。",
+  "zap.viaSigner": "署名アプリ（Kinko）のウォレットで支払います。なければウォレット設定の方法を使います。",
+  "settings.signerPay": "署名アプリで支払う",
+  "settings.signerPayOn": "署名アプリを優先",
+  "settings.signerPayHelp": "Kinkoがウォレットを保管し、Fujin Airに設定した予算内で支払います。それ以上はKinkoで確認します。Kinkoにウォレットがなければ、上で選んだ方法でZapします。",
 };

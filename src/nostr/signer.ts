@@ -24,7 +24,27 @@ export type Signer = {
   nip44Encrypt: (peer: string, plaintext: string) => Promise<string>;
   nip44Decrypt: (peer: string, ciphertext: string) => Promise<string>;
   nip04Decrypt: (peer: string, ciphertext: string) => Promise<string>;
+  /**
+   * Pays a BOLT11 invoice from the wallet kept in the signer app (Kinko's
+   * pay_invoice); resolves with the preimage. Missing when the signer cannot
+   * pay. Throws SignerCannotPay (use another wallet) or PaymentDeclined
+   * (the user said no: do not pay another way).
+   */
+  payInvoice?: (invoice: string) => Promise<string>;
 };
+
+/** The signer app cannot pay this (no wallet in it, method unknown, refused by a rule): use another wallet. */
+export class SignerCannotPay extends Error {}
+
+/** The user refused the payment in the signer app: no other wallet may pay it then. */
+export class PaymentDeclined extends Error {
+  constructor() {
+    super('payment declined in the signer app');
+  }
+}
+
+/** A payment can take a while (routing): longer than a signature. */
+const PAY_TIMEOUT_MS = 120_000;
 
 /** Relays for nostrconnect:// links: ours first (it passes NIP-46 messages on for everyone), then the usual signer relays. */
 export const CONNECT_RELAYS = ['wss://relay.raijinhub.com', 'wss://relay.nsec.app', 'wss://relay.primal.net'];
@@ -70,8 +90,30 @@ async function remoteSigner(account: StoredAccount): Promise<Signer> {
     nip44Encrypt: (peer, text) => withTimeout(b.nip44Encrypt(peer, text)),
     nip44Decrypt: (peer, data) => withTimeout(b.nip44Decrypt(peer, data)),
     nip04Decrypt: (peer, data) => withTimeout(b.nip04Decrypt(peer, data)),
+    payInvoice: remoteNoPay.has(id)
+      ? undefined
+      : async (invoice) => {
+          try {
+            const preimage = await withTimeout(b.sendRequest('pay_invoice', [invoice]), PAY_TIMEOUT_MS);
+            if (!/^[0-9a-f]{64}$/i.test(preimage.trim())) throw new SignerCannotPay('no preimage');
+            return preimage.trim();
+          } catch (e) {
+            if (e instanceof SignerTimeout) {
+              // Signers that ignore unknown methods: do not ask them again this session.
+              remoteNoPay.add(id);
+              throw e;
+            }
+            const msg = String((e as Error)?.message ?? e);
+            if (msg === 'rejected') throw new PaymentDeclined();
+            if (/unsupported|unknown method|not supported|no wallet/i.test(msg)) remoteNoPay.add(id);
+            throw new SignerCannotPay(msg);
+          }
+        },
   };
 }
+
+/** Remote signers (bunker connections) that cannot pay; asked no more this session. */
+const remoteNoPay = new Set<string>();
 
 /** A remote signer that does not answer must not keep the app waiting forever. */
 export const SIGNER_TIMEOUT_MS = 30_000;
@@ -200,7 +242,42 @@ function phoneSigner(account: StoredAccount): Signer {
     nip44Encrypt: async (peer, plaintext) => text(await askPhone(pkg, me, 'nip44_encrypt', plaintext, peer)),
     nip44Decrypt: async (peer, data) => text(await askPhone(pkg, me, 'nip44_decrypt', data, peer)),
     nip04Decrypt: async (peer, data) => text(await askPhone(pkg, me, 'nip04_decrypt', data, peer)),
+    payInvoice: phoneCanPay(pkg) ? (invoice) => payByPhone(pkg, me, invoice) : undefined,
   };
+}
+
+/** Only Kinko has a pay_invoice provider: other or older signer apps are never asked to pay. */
+function phoneCanPay(pkg: string): boolean {
+  try {
+    return !!FujinNostr?.signerSupports?.(pkg, 'pay_invoice');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kinko pays in the background when the app's budget allows it, refuses at
+ * once when it has no wallet or the invoice is bad (then another wallet may
+ * pay), and otherwise shows its payment screen.
+ */
+async function payByPhone(pkg: string, me: string, invoice: string): Promise<string> {
+  const native = FujinNostr!;
+  const preimage = (a: SignerAnswer) => {
+    const out = (a.result ?? a.signature ?? '').trim();
+    if (!/^[0-9a-f]{64}$/i.test(out)) throw new SignerCannotPay('no preimage');
+    return out;
+  };
+  // Provider projection for pay_invoice: [invoice, amount msat (only without an amount), current_user].
+  const quiet = await native.signerQuery(pkg, 'pay_invoice', invoice, '', me).catch(() => null);
+  if (quiet?.rejected) throw new SignerCannotPay('refused by the signer app');
+  if (quiet) return preimage(quiet);
+  const run = intentChain.then(async () => {
+    const answer = await native.signerIntent(pkg, 'pay_invoice', invoice, { current_user: me, id: Math.random().toString(36).slice(2) });
+    if (answer.rejected) throw new PaymentDeclined();
+    return preimage(answer);
+  });
+  intentChain = run.catch(() => {});
+  return run;
 }
 
 /** The signer of an account, or null for read-only accounts. */

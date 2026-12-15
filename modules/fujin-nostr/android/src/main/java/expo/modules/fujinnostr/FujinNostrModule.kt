@@ -54,6 +54,13 @@ class FujinNostrModule : Module() {
         }
     }
 
+    // Whether a signer app offers a request type at all (its content provider exists),
+    // e.g. pay_invoice, which only Kinko knows. Old versions and other signers: false.
+    Function("signerSupports") { pkg: String, type: String ->
+      val ctx = appContext.reactContext ?: return@Function false
+      try { ctx.packageManager.resolveContentProvider("$pkg.${type.uppercase()}", 0) != null } catch (e: Exception) { false }
+    }
+
     // Background request through the signer's content provider. Null: the user must decide first (use signerIntent).
     AsyncFunction("signerQuery") { pkg: String, type: String, content: String, pubkey: String?, currentUser: String? ->
       val ctx = appContext.reactContext ?: return@AsyncFunction null

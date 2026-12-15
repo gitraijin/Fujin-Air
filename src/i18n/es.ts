@@ -603,4 +603,8 @@ export const es: Dict = {
   "dm.request": "Solicitud",
   "viewer.share": "Compartir",
   "viewer.shareFailed": "No se pudo compartir.",
+  "zap.viaSigner": "Paga con la billetera de tu app firmante (Kinko). Si no tiene, se usa la vía de los ajustes de billetera.",
+  "settings.signerPay": "Pagar con la app firmante",
+  "settings.signerPayOn": "App firmante primero",
+  "settings.signerPayHelp": "Kinko guarda tu billetera y paga dentro del presupuesto que le diste a Fujin Air allí; los pagos mayores se preguntan en Kinko. Si Kinko no tiene billetera, los zaps van por la vía elegida arriba.",
 };

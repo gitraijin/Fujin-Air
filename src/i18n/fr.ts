@@ -603,4 +603,8 @@ export const fr: Dict = {
   "dm.request": "Demande",
   "viewer.share": "Partager",
   "viewer.shareFailed": "Le partage n’a pas fonctionné.",
+  "zap.viaSigner": "Paie avec le portefeuille de ton app de signature (Kinko). Sinon, la voie des réglages du portefeuille est utilisée.",
+  "settings.signerPay": "Payer via l'app de signature",
+  "settings.signerPayOn": "App de signature d'abord",
+  "settings.signerPayHelp": "Kinko garde ton portefeuille et paie dans le budget que tu as donné à Fujin Air ; les paiements plus gros sont demandés dans Kinko. Sans portefeuille dans Kinko, les zaps passent par la voie choisie ci-dessus.",
 };

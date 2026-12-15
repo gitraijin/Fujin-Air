@@ -603,4 +603,8 @@ export const zh: Dict = {
   "dm.request": "请求",
   "viewer.share": "分享",
   "viewer.shareFailed": "分享失败。",
+  "zap.viaSigner": "用签名应用（Kinko）中的钱包付款。没有时使用钱包设置中的方式。",
+  "settings.signerPay": "通过签名应用付款",
+  "settings.signerPayOn": "签名应用优先",
+  "settings.signerPayHelp": "Kinko 保管你的钱包，并在你给 Fujin Air 设定的预算内付款；更大的付款会在 Kinko 中询问。Kinko 没有钱包时，Zap 走上面选择的方式。",
 };

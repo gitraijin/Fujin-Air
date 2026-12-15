@@ -603,4 +603,8 @@ export const pt: Dict = {
   "dm.request": "Pedido",
   "viewer.share": "Partilhar",
   "viewer.shareFailed": "Não foi possível partilhar.",
+  "zap.viaSigner": "Paga com a carteira da tua app de assinatura (Kinko). Se não tiver, usa-se a via das definições da carteira.",
+  "settings.signerPay": "Pagar pela app de assinatura",
+  "settings.signerPayOn": "App de assinatura primeiro",
+  "settings.signerPayHelp": "O Kinko guarda a tua carteira e paga dentro do orçamento que deste ao Fujin Air; pagamentos maiores são perguntados no Kinko. Se o Kinko não tiver carteira, os zaps seguem a via escolhida acima.",
 };

@@ -135,6 +135,20 @@ export function WalletSettings() {
         onChange={(v) => wallet.save({ quickZap: v === 'on' })}
       />
       <Mono style={styles.help}>{t('settings.quickZapHelp')}</Mono>
+      {wallet.signerCanPay ? (
+        <>
+          <Label>{t('settings.signerPay')}</Label>
+          <Segmented<'on' | 'off'>
+            options={[
+              { value: 'on', label: t('settings.signerPayOn') },
+              { value: 'off', label: t('settings.modeOff') },
+            ]}
+            value={wallet.signerPay ? 'on' : 'off'}
+            onChange={(v) => wallet.save({ signerPay: v === 'on' })}
+          />
+          <Mono style={styles.help}>{t('settings.signerPayHelp')}</Mono>
+        </>
+      ) : null}
     </>
   );
 }

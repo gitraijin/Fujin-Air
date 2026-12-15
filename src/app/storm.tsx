@@ -68,7 +68,7 @@ export default function StormScreen() {
       setStep({ kind: 'invoice', invoice, hash, sats });
       watch(hash);
       // With an NWC wallet it is paid right away; otherwise the wallet app opens.
-      if (wallet.usesNwc) await wallet.pay(invoice);
+      if (wallet.usesNwc || wallet.usesSigner) await wallet.pay(invoice);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

@@ -10,6 +10,8 @@ declare class FujinNostrModule extends NativeModule {
   verifyEvent(serialized: string, id: string, pubkey: string, sig: string): boolean;
   /** Signer apps on this phone (NIP-55). */
   signerApps(): SignerApp[];
+  /** The signer app offers this request type (its content provider exists), e.g. pay_invoice (Kinko). */
+  signerSupports(pkg: string, type: string): boolean;
   /** Background request (content provider); null when the user has to decide in the signer app first. */
   signerQuery(pkg: string, type: string, content: string, pubkey: string | null, currentUser: string | null): Promise<SignerAnswer | null>;
   /** Opens the signer's approval screen (get_public_key is the login). */

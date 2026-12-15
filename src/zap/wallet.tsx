@@ -4,9 +4,12 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 
 import * as SecureStore from '@/lib/secure-store';
 import { useAccount } from '@/nostr/account';
+import { PaymentDeclined, SignerTimeout, signerFor } from '@/nostr/signer';
 
 /**
- * How Fujin pays zaps, per account:
+ * How Fujin pays zaps, per account. First the signer app, if it can pay
+ * (Kinko keeps the user's wallets and pays within the app's budget); when it
+ * cannot (no wallet there, older version, other signer), then:
  *  nwc      Nostr Wallet Connect (NIP-47), pays in the background from one of
  *           several connected wallets (the active one unless chosen per zap)
  *  external opens the invoice in a Lightning wallet app (e.g. Raijin Wallet)
@@ -17,9 +20,10 @@ export type PayMethod = 'nwc' | 'external';
 export type NwcWallet = { id: string; name: string; uri: string };
 
 /** quickZap: one tap on ⚡ zaps defaultSats at once; a long press opens the zap dialog. */
-type Stored = { method: PayMethod; wallets: NwcWallet[]; activeId: string; defaultSats: number; quickZap: boolean };
+/** signerPay: let the signer app (Kinko) pay first. */
+type Stored = { method: PayMethod; wallets: NwcWallet[]; activeId: string; defaultSats: number; quickZap: boolean; signerPay: boolean };
 
-const DEFAULTS: Stored = { method: 'external', wallets: [], activeId: '', defaultSats: 21, quickZap: false };
+const DEFAULTS: Stored = { method: 'external', wallets: [], activeId: '', defaultSats: 21, quickZap: false, signerPay: true };
 const key = (pubkey: string) => `fujin.wallet.${pubkey}`;
 const MAX_WALLETS = 10;
 
@@ -35,7 +39,12 @@ type WalletContextValue = Omit<Stored, 'activeId'> & {
   active: NwcWallet | null;
   /** True when zaps are paid in the background (NWC chosen and a wallet connected). */
   usesNwc: boolean;
-  save: (patch: Partial<Pick<Stored, 'method' | 'defaultSats' | 'quickZap'>>) => Promise<void>;
+  /** The account's signer app can pay (Kinko with pay_invoice). */
+  signerCanPay: boolean;
+  /** …and is allowed to (setting). */
+  usesSigner: boolean;
+  signerPay: boolean;
+  save: (patch: Partial<Pick<Stored, 'method' | 'defaultSats' | 'quickZap' | 'signerPay'>>) => Promise<void>;
   /** Checks a connection, then adds it (the first one becomes the default). */
   addWallet: (uri: string, name?: string) => Promise<NwcInfo>;
   removeWallet: (id: string) => Promise<void>;
@@ -74,6 +83,7 @@ function sanitize(raw: unknown): Stored {
     activeId,
     defaultSats: Number.isInteger(v.defaultSats) && (v.defaultSats as number) > 0 ? (v.defaultSats as number) : 21,
     quickZap: v.quickZap === true,
+    signerPay: v.signerPay !== false,
   };
 }
 
@@ -111,7 +121,27 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [me],
   );
 
-  const save = useCallback(async (patch: Partial<Pick<Stored, 'method' | 'defaultSats' | 'quickZap'>>) => write({ ...current, ...patch }), [current, write]);
+  const save = useCallback(
+    async (patch: Partial<Pick<Stored, 'method' | 'defaultSats' | 'quickZap' | 'signerPay'>>) => write({ ...current, ...patch }),
+    [current, write],
+  );
+
+  // Whether the account's signer app can pay (checked again when the account changes).
+  const [signerCanPay, setSignerCanPay] = useState(false);
+  useEffect(() => {
+    let live = true;
+    signerFor(account ?? null)
+      .then((s) => {
+        if (live) setSignerCanPay(!!s?.payInvoice);
+      })
+      .catch(() => {
+        if (live) setSignerCanPay(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [account]);
+  const usesSigner = signerCanPay && current.signerPay;
 
   const testNwc = useCallback(
     (uri: string) =>
@@ -181,6 +211,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const pay = useCallback(
     async (invoice: string, walletId?: string): Promise<'paid' | 'opened'> => {
+      // The signer app first, unless a wallet was picked by hand.
+      if (!walletId && usesSigner) {
+        const signer = await signerFor(account ?? null).catch(() => null);
+        if (signer?.payInvoice) {
+          try {
+            await signer.payInvoice(invoice);
+            return 'paid';
+          } catch (e) {
+            // "No" in the signer app, or no answer (the payment may still go through): never pay twice.
+            if (e instanceof PaymentDeclined || e instanceof SignerTimeout) throw e;
+            // The signer cannot pay this one: fall through to the wallet set up here.
+          }
+        }
+      }
       // A wallet picked by id (zap dialog, wallet tab) pays even when zaps normally go to an app.
       const wallet = walletId ? (current.wallets.find((w) => w.id === walletId) ?? null) : current.method === 'nwc' ? active : null;
       if (wallet) {
@@ -191,7 +235,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       await Linking.openURL(`lightning:${invoice}`);
       return 'opened';
     },
-    [current, active],
+    [current, active, usesSigner, account],
   );
 
   const value = useMemo(
@@ -203,6 +247,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       loaded,
       active,
       usesNwc,
+      signerCanPay,
+      usesSigner,
+      signerPay: current.signerPay,
       save,
       addWallet,
       removeWallet,
@@ -213,7 +260,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       invoice,
       pay,
     }),
-    [current, loaded, active, usesNwc, save, addWallet, removeWallet, renameWallet, setActive, testNwc, balance, invoice, pay],
+    [current, loaded, active, usesNwc, signerCanPay, usesSigner, save, addWallet, removeWallet, renameWallet, setActive, testNwc, balance, invoice, pay],
   );
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }

@@ -45,6 +45,8 @@ export function ZapSheet({
   const [comment, setComment] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [walletId, setWalletId] = useState(wallet.active?.id ?? '');
+  // A wallet tapped here pays; otherwise the signer app (Kinko) goes first.
+  const [picked, setPicked] = useState(false);
   const sats = Number(amount);
   const valid = Number.isInteger(sats) && sats > 0;
   const name = displayName(profile, shortNpub(recipient));
@@ -57,7 +59,8 @@ export function ZapSheet({
       // The RaijinHub relay first: News counts zaps whose receipts reach it.
       const relays = uniq([...extraRelays, STORM_RELAY, ...readRelays, ...writeRelays, ...BOOTSTRAP_RELAYS]);
       const invoice = await requestZapInvoice({ recipient, profile, event, amountSats: sats, comment: comment.trim(), relays, sign });
-      const result = await wallet.pay(invoice, wallet.usesNwc ? walletId || undefined : undefined);
+      const byHand = wallet.usesNwc && (picked || !wallet.usesSigner);
+      const result = await wallet.pay(invoice, byHand ? walletId || undefined : undefined);
       setState({ kind: result });
       if (result === 'paid' && onPaid) {
         // Close first, so the effect plays on the note and not behind the dialog.
@@ -104,8 +107,14 @@ export function ZapSheet({
                   <Label>{t('zap.wallet')}</Label>
                   <View style={styles.presets}>
                     {wallet.wallets.map((w) => (
-                      <Pressable key={w.id} onPress={() => setWalletId(w.id)} style={[styles.preset, walletId === w.id && styles.presetOn]}>
-                        <Mono style={[styles.presetText, walletId === w.id && { color: colors.primary }]} numberOfLines={1}>
+                      <Pressable
+                        key={w.id}
+                        onPress={() => {
+                          setWalletId(w.id);
+                          setPicked(true);
+                        }}
+                        style={[styles.preset, picked && walletId === w.id && styles.presetOn]}>
+                        <Mono style={[styles.presetText, picked && walletId === w.id && { color: colors.primary }]} numberOfLines={1}>
                           {w.name}
                         </Mono>
                       </Pressable>
@@ -114,7 +123,11 @@ export function ZapSheet({
                 </>
               ) : null}
               <Mono style={styles.hint}>
-                {wallet.usesNwc ? t('zap.viaNwcNamed', { name: wallet.wallets.find((w) => w.id === walletId)?.name ?? wallet.active?.name ?? 'NWC' }) : t('zap.viaApp')}
+                {wallet.usesSigner && !picked
+                  ? t('zap.viaSigner')
+                  : wallet.usesNwc
+                    ? t('zap.viaNwcNamed', { name: wallet.wallets.find((w) => w.id === walletId)?.name ?? wallet.active?.name ?? 'NWC' })
+                    : t('zap.viaApp')}
               </Mono>
               {state.kind === 'error' ? <ErrorText>{state.message}</ErrorText> : null}
               <Button

@@ -616,4 +616,8 @@ export const de: Dict = {
   'dm.request': 'Anfrage',
   'viewer.share': 'Teilen',
   'viewer.shareFailed': 'Teilen hat nicht geklappt.',
+  'zap.viaSigner': 'Zahlt mit der Wallet in deiner Signer-App (Kinko). Hat sie keine, gilt der Weg aus den Wallet-Einstellungen.',
+  'settings.signerPay': 'Über die Signer-App zahlen',
+  'settings.signerPayOn': 'Signer-App zuerst',
+  'settings.signerPayHelp': 'Kinko verwahrt deine Wallet und zahlt im Rahmen des Budgets, das du Fujin Air dort gibst; größere Zahlungen fragt Kinko nach. Hat Kinko keine Wallet, gehen Zaps den oben gewählten Weg.',
 };
