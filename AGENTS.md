@@ -39,3 +39,20 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## GitHub releases
+
+Every release also goes out as a GitHub release with the arm64 APK:
+
+```sh
+# after the release files are collected in raijinhub-site
+# (node scripts/downloads.mjs --app fujin <version> <apk>)
+TARGET=<release-commit> scripts/publish-release.sh <version> \
+  ~/claude/raijinhub-site/downloads/fujin-air-<version>-android-arm64.apk
+```
+
+`scripts/publish-release.sh <version> <file>...` creates (or reuses) the
+`v<version>` release, uploads the files with a fresh PGP-signed `SHA256SUMS`
+of exactly those files and generates the release notes. `TARGET=<commit>`
+points the tag at the release commit (default: the repo HEAD). The Zapstore
+publish (`zsp publish`) stays separate.
