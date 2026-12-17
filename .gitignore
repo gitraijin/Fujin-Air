@@ -48,3 +48,6 @@ seed*.txt
 
 # native module build output
 modules/*/android/build/
+
+# Local one-off scripts (not part of the app)
+/news-post.mjs
