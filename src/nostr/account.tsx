@@ -10,6 +10,7 @@ import { pool, uniq } from './pool';
 import { rememberProfile } from './profiles';
 import { BOOTSTRAP_RELAYS, INDEXER_RELAYS, parseRelayList, getMemberRelays, MEMBER_KINDS, normalizeRelay } from './relays';
 import { forgetSigner, type Signer, signerFor } from './signer';
+import { verifyEvent } from './verify';
 
 const KEY = 'fujin.accounts.v1';
 const LEGACY_KEY = 'fujin.account.v1';
@@ -252,7 +253,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     async (template: EventTemplate) => {
       const signer = await signerFor(account);
       if (!signer) throw new Error('read-only account');
-      return signer.signEvent(template);
+      const event = await signer.signEvent(template);
+      // Before anything goes out: the event must be signed by this account and
+      // carry a valid signature (a signer answering with another key, or a
+      // broken signature, would otherwise reach the relays).
+      if (!account || event.pubkey !== account.pubkey) throw new Error('the signed event is not from this account');
+      if (!verifyEvent(event)) throw new Error('the signature of the event is invalid');
+      return event;
     },
     [account],
   );

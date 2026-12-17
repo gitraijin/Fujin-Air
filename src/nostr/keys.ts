@@ -58,6 +58,15 @@ export const npubOf = (pubkey: string) => nip19.npubEncode(pubkey);
 export const nsecOf = (secretHex: string) => nip19.nsecEncode(hexToBytes(secretHex));
 export const secretBytes = (secretHex: string) => hexToBytes(secretHex);
 
+/** True when the secret key belongs to the given pubkey (a stored pair that drifted apart fails this). */
+export function secretMatches(pubkey: string, secretHex: string): boolean {
+  try {
+    return getPublicKey(hexToBytes(secretHex)) === pubkey.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 /** "npub1abcd…wxyz" for places without a profile name. */
 export function shortNpub(pubkey: string): string {
   const npub = npubOf(pubkey);

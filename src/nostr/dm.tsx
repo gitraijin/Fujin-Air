@@ -9,7 +9,7 @@ import * as SecureStore from '@/lib/secure-store';
 import { asyncQueue, sliceQueue } from '@/lib/slices';
 
 import { useAccount } from './account';
-import { secretBytes } from './keys';
+import { secretBytes, secretMatches } from './keys';
 import { pool, uniq } from './pool';
 import { BOOTSTRAP_RELAYS, INDEXER_RELAYS, normalizeRelay } from './relays';
 import { type Rumor, SignerRejected, SignerTimeout, unwrapGift, wrapMessage } from './signer';
@@ -295,6 +295,9 @@ export function DmProvider({ children }: { children: ReactNode }) {
       let forMe: NostrEvent | null = null;
       let rumor: { id: string; created_at: number };
       if (secret) {
+        // The key on this device must be the account's key, or the message
+        // would go out signed as someone else.
+        if (!secretMatches(me, secret)) throw new Error('the stored secret key does not belong to this account');
         const sk = secretBytes(secret);
         // One message, two envelopes. (nostr-tools' wrapManyEvents addresses our
         // own copy to ourselves, so after a restart it showed as a chat with

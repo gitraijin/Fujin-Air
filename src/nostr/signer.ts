@@ -54,11 +54,18 @@ const PERMS = ['sign_event', 'nip44_encrypt', 'nip44_decrypt', 'nip04_decrypt'];
 
 const APP = { name: 'Fujin Air', url: 'https://raijinhub.com/features/fujin/' };
 
-function localSigner(secretHex: string): Signer {
+function localSigner(secretHex: string, pubkey?: string): Signer {
   const sk = hexToBytes(secretHex);
+  // The key on this device must be the account's key: a pair that drifted
+  // apart would sign every message as someone else.
+  if (pubkey && getPublicKey(sk) !== pubkey.toLowerCase()) throw new Error('the stored secret key does not belong to this account');
   return {
     remote: false,
-    signEvent: async (template) => finalizeEvent(template, sk),
+    signEvent: async (template) => {
+      const event = finalizeEvent(template, sk);
+      if (!verifyEvent(event)) throw new Error('the signature of the event is invalid');
+      return event;
+    },
     nip44Encrypt: async (peer, text) => nip44.encrypt(text, nip44.getConversationKey(sk, peer)),
     nip44Decrypt: async (peer, data) => nip44.decrypt(data, nip44.getConversationKey(sk, peer)),
     nip04Decrypt: async (peer, data) => nip04.decrypt(sk, peer, data),
@@ -67,6 +74,22 @@ function localSigner(secretHex: string): Signer {
 
 /** One open connection per remote account (and client key), reused for every request. */
 const remotes = new Map<string, BunkerSigner>();
+
+/**
+ * A request to the remote signer. "unauthorized" is the signer saying it no
+ * longer knows this client key (the connection was removed there, or the
+ * account re-imported): say what to do instead of showing the bare word.
+ */
+async function askRemote<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await withTimeout(p);
+  } catch (e) {
+    if (/unauthorized/i.test(String((e as Error)?.message ?? e))) {
+      throw new Error('the signer app no longer knows this account — reconnect it in the signer app');
+    }
+    throw e;
+  }
+}
 
 async function remoteSigner(account: StoredAccount): Promise<Signer> {
   const link = account.bunker!;
@@ -77,19 +100,23 @@ async function remoteSigner(account: StoredAccount): Promise<Signer> {
     if (!bp) throw new Error('bad bunker link');
     bunker = BunkerSigner.fromBunker(hexToBytes(link.client), bp, { pool });
     remotes.set(id, bunker);
+    // A saved link may carry the secret: connect again so the signer sees this
+    // client key before we ask it to sign. A failure here surfaces on the
+    // first request, with a message that says what to do.
+    if (bp.secret) await bunker.connect(APP).catch(() => {});
   }
   const b = bunker;
   return {
     remote: true,
     signEvent: async (template) => {
-      const event = await withTimeout(b.signEvent(template));
+      const event = await askRemote(b.signEvent(template));
       // The signer must sign as this account, not as some other key.
       if (event.pubkey !== account.pubkey || !verifyEvent(event)) throw new Error('the signer answered with another key');
       return event;
     },
-    nip44Encrypt: (peer, text) => withTimeout(b.nip44Encrypt(peer, text)),
-    nip44Decrypt: (peer, data) => withTimeout(b.nip44Decrypt(peer, data)),
-    nip04Decrypt: (peer, data) => withTimeout(b.nip04Decrypt(peer, data)),
+    nip44Encrypt: (peer, text) => askRemote(b.nip44Encrypt(peer, text)),
+    nip44Decrypt: (peer, data) => askRemote(b.nip44Decrypt(peer, data)),
+    nip04Decrypt: (peer, data) => askRemote(b.nip04Decrypt(peer, data)),
     payInvoice: remoteNoPay.has(id)
       ? undefined
       : async (invoice) => {
@@ -282,7 +309,7 @@ async function payByPhone(pkg: string, me: string, invoice: string): Promise<str
 
 /** The signer of an account, or null for read-only accounts. */
 export async function signerFor(account: StoredAccount | null): Promise<Signer | null> {
-  if (account?.secret) return localSigner(account.secret);
+  if (account?.secret) return localSigner(account.secret, account.pubkey);
   if (account?.nip55 && FujinNostr) return phoneSigner(account);
   if (account?.bunker) return remoteSigner(account);
   return null;
