@@ -5,7 +5,6 @@ import { openLink } from '@/lib/open-link';
 import * as nip19 from 'nostr-tools/nip19';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { relativeTime } from '@/lib/time';
@@ -17,7 +16,6 @@ import { compact } from '@/nostr/stats';
 import { displayName, refreshProfile, useProfile } from '@/nostr/profiles';
 import { BOOTSTRAP_RELAYS, INDEXER_RELAYS } from '@/nostr/relays';
 import { usePreferences } from '@/preferences/PreferencesContext';
-import { useStatusBarStyle } from '@/status-bar';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 import { taprootAddress } from '@/wallet/onchain';
 import { canZap } from '@/zap/zap';
@@ -28,7 +26,7 @@ import { NoteContent } from './NoteContent';
 import { OnchainPaySheet } from './OnchainWallet';
 import { QrCode } from './QrCode';
 import { Sheet } from './Sheet';
-import { Button, Mono, Screen } from './ui';
+import { Button, Header, Mono, Screen } from './ui';
 import { ZapSheet } from './ZapSheet';
 
 /** How many accounts this pubkey follows (its newest kind 3). */
@@ -77,11 +75,7 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, lang } = usePreferences();
-  const insets = useSafeAreaInsets();
   const profile = useProfile(pubkey);
-  // The banner runs under the status bar: light icons plus a scrim keep them
-  // readable whatever the banner shows.
-  useStatusBarStyle(profile?.banner && insets.top > 0 ? 'light' : null);
   const { account, canSign, hasKey, follows, followsLoaded, setFollowing, muted, setMuted, readRelays } = useAccount();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -137,13 +131,6 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
         ) : (
           <View style={[styles.banner, { backgroundColor: colors.surface }]} />
         )}
-        {profile?.banner && insets.top > 0 ? (
-          <View style={styles.scrim} pointerEvents="none">
-            <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.45 }]} />
-            <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.3 }]} />
-            <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.18 }]} />
-          </View>
-        ) : null}
       </View>
       <View style={styles.info}>
         <View style={styles.avatarRow}>
@@ -306,7 +293,26 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
   );
 
   return (
-    <Screen padded={false} edgeToEdge>
+    <Screen padded={false}>
+      {/* A fixed bar like the chat and thread screens: the status bar stays on
+          the screen background, the banner starts below it. */}
+      <View style={styles.top}>
+        <Header
+          title={displayName(profile, shortNpub(pubkey))}
+          right={
+            <View style={styles.headRight}>
+              {me ? (
+                <Pressable onPress={() => router.push('/settings')} hitSlop={8} accessibilityLabel={t('settings.title')}>
+                  <Glyph name="gear" color={colors.primary} size={24} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => setSheet('menu')} hitSlop={8} accessibilityLabel={t('profile.more')}>
+                <Glyph name="more" color={colors.primary} size={24} />
+              </Pressable>
+            </View>
+          }
+        />
+      </View>
       {/* A muted profile still shows its notes here, on purpose: you opened it. */}
       <Feed
         filter={filter}
@@ -319,20 +325,6 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
         gallery={section === 'gallery'}
         emptyText={t(section === 'gallery' ? 'profile.emptyGallery' : section === 'replies' ? 'profile.emptyReplies' : 'profile.emptyNotes')}
       />
-      <View style={[styles.floating, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <Pressable style={styles.round} onPress={() => router.back()} hitSlop={6} accessibilityLabel={t('common.back')}>
-          <Glyph name="back" color="#FFFFFF" size={22} />
-        </Pressable>
-        <View style={styles.grow} />
-        {me ? (
-          <Pressable style={styles.round} onPress={() => router.push('/settings')} accessibilityLabel={t('settings.title')}>
-            <Glyph name="gear" color="#FFFFFF" size={22} />
-          </Pressable>
-        ) : null}
-        <Pressable style={styles.round} onPress={() => setSheet('menu')} accessibilityLabel={t('profile.more')}>
-          <Glyph name="more" color="#FFFFFF" size={24} />
-        </Pressable>
-      </View>
 
       {sheet === 'zap' ? <ZapSheet recipient={pubkey} onClose={() => setSheet(null)} /> : null}
       {sheet === 'qr' ? (
@@ -394,8 +386,8 @@ const useStyles = makeStyles((colors) =>
   StyleSheet.create({
     bannerWrap: { width: '100%', height: 190, overflow: 'hidden' },
     banner: { width: '100%', height: '100%' },
-    scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
-    scrimBand: { backgroundColor: '#000' },
+    top: { paddingHorizontal: space.md },
+    headRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
     info: { paddingHorizontal: space.md, gap: 6, paddingBottom: space.sm },
     avatarRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: -56, gap: space.sm },
     avatarRing: { borderRadius: 58, borderWidth: 4, borderColor: colors.bg, backgroundColor: colors.bg },
@@ -465,16 +457,6 @@ const useStyles = makeStyles((colors) =>
     tab: { flex: 1, alignItems: 'center', paddingTop: 12 },
     tabText: { color: colors.textDim, fontFamily: fonts.bold, fontSize: 14, paddingBottom: 10 },
     tabLine: { height: 3, alignSelf: 'stretch', marginHorizontal: space.md, borderRadius: 2, backgroundColor: 'transparent' },
-    floating: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', gap: space.sm },
-    round: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      backgroundColor: 'rgba(0,0,0,0.55)',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    grow: { flex: 1 },
     qr: { alignSelf: 'center', padding: 10, backgroundColor: '#FFFFFF', borderRadius: 16 },
     center: { textAlign: 'center', fontSize: 12 },
   }),
