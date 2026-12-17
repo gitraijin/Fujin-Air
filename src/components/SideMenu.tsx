@@ -18,6 +18,7 @@ import { useFollowerCount } from '@/nostr/profile-extras';
 import { compact } from '@/nostr/stats';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { useT } from '@/preferences/PreferencesContext';
+import { useStatusBarStyle } from '@/status-bar';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
 import { BrandMark } from './BrandMark';
@@ -121,6 +122,8 @@ export function SideMenu() {
   const panelWidth = Math.min(340, width * 0.86);
   const { account, canSign, follows, publish } = useAccount();
   const profile = useProfile(account?.pubkey);
+  // While the drawer shows its banner over the status bar, light icons.
+  useStatusBarStyle(open && profile?.banner && insets.top > 0 ? 'light' : null);
   const [progress] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(false);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -186,6 +189,13 @@ export function SideMenu() {
               {/* Banner behind the top, then the profile picture overlapping it */}
               <View style={[styles.banner, { height: 96 + insets.top }]}>
                 {profile?.banner ? <Image source={{ uri: profile.banner }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" /> : null}
+                {open && profile?.banner && insets.top > 0 ? (
+                  <View style={styles.scrim} pointerEvents="none">
+                    <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.45 }]} />
+                    <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.3 }]} />
+                    <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.18 }]} />
+                  </View>
+                ) : null}
               </View>
               <View style={styles.me}>
                 <Pressable onPress={() => go('/me')} style={styles.avatarRing}>
@@ -319,6 +329,8 @@ const useStyles = makeStyles((colors) =>
     },
     scroll: { paddingBottom: space.md },
     banner: { backgroundColor: colors.primary, opacity: 0.9, overflow: 'hidden' },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+    scrimBand: { backgroundColor: '#000' },
     me: { paddingHorizontal: space.md, marginTop: -34, gap: 3 },
     avatarRing: { alignSelf: 'flex-start', borderRadius: 40, borderWidth: 3, borderColor: colors.surface },
     name: { color: colors.text, fontFamily: fonts.bold, fontSize: 19, marginTop: space.xs },

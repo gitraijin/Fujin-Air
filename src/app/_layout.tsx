@@ -17,6 +17,7 @@ import { LiveFloat, LiveProvider } from '@/media/live';
 import { StormProvider } from '@/storm/storm';
 import { DmProvider } from '@/nostr/dm';
 import { PreferencesProvider, usePreferences } from '@/preferences/PreferencesContext';
+import { StatusBarOverrideProvider, useStatusBarOverride } from '@/status-bar';
 import { ThemeProvider, useTheme } from '@/theme';
 import { WalletProvider } from '@/zap/wallet';
 import { installTorFetch } from '@/net/fetch';
@@ -54,7 +55,9 @@ export default function RootLayout() {
               <AudioProvider>
               <LiveProvider>
               <ReaderBackground>
+              <StatusBarOverrideProvider>
               <App />
+              </StatusBarOverrideProvider>
               </ReaderBackground>
               </LiveProvider>
               </AudioProvider>
@@ -70,6 +73,7 @@ export default function RootLayout() {
 
 function App() {
   const { colors, dark, loaded: themeLoaded } = useTheme();
+  const override = useStatusBarOverride();
   const { loaded: prefsLoaded } = usePreferences();
   const { loaded: accountLoaded } = useAccount();
   const [fontsLoaded, fontError] = useFonts({ Manrope_400Regular, Manrope_600SemiBold, Manrope_700Bold });
@@ -82,7 +86,7 @@ function App() {
   if (!ready) return null;
   return (
     <>
-      <StatusBar style={dark ? 'light' : 'dark'} />
+      <StatusBar style={override ?? (dark ? 'light' : 'dark')} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }} />
       <LiveFloat />
       <ReactionLayer />

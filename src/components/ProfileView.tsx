@@ -17,6 +17,7 @@ import { compact } from '@/nostr/stats';
 import { displayName, refreshProfile, useProfile } from '@/nostr/profiles';
 import { BOOTSTRAP_RELAYS, INDEXER_RELAYS } from '@/nostr/relays';
 import { usePreferences } from '@/preferences/PreferencesContext';
+import { useStatusBarStyle } from '@/status-bar';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 import { taprootAddress } from '@/wallet/onchain';
 import { canZap } from '@/zap/zap';
@@ -78,6 +79,9 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
   const { t, lang } = usePreferences();
   const insets = useSafeAreaInsets();
   const profile = useProfile(pubkey);
+  // The banner runs under the status bar: light icons plus a scrim keep them
+  // readable whatever the banner shows.
+  useStatusBarStyle(profile?.banner && insets.top > 0 ? 'light' : null);
   const { account, canSign, hasKey, follows, followsLoaded, setFollowing, muted, setMuted, readRelays } = useAccount();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -133,6 +137,13 @@ export function ProfileView({ pubkey, tab = false }: { pubkey: string; tab?: boo
         ) : (
           <View style={[styles.banner, { backgroundColor: colors.surface }]} />
         )}
+        {profile?.banner && insets.top > 0 ? (
+          <View style={styles.scrim} pointerEvents="none">
+            <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.45 }]} />
+            <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.3 }]} />
+            <View style={[styles.scrimBand, { height: insets.top / 3, opacity: 0.18 }]} />
+          </View>
+        ) : null}
       </View>
       <View style={styles.info}>
         <View style={styles.avatarRow}>
@@ -383,6 +394,8 @@ const useStyles = makeStyles((colors) =>
   StyleSheet.create({
     bannerWrap: { width: '100%', height: 190, overflow: 'hidden' },
     banner: { width: '100%', height: '100%' },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+    scrimBand: { backgroundColor: '#000' },
     info: { paddingHorizontal: space.md, gap: 6, paddingBottom: space.sm },
     avatarRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: -56, gap: space.sm },
     avatarRing: { borderRadius: 58, borderWidth: 4, borderColor: colors.bg, backgroundColor: colors.bg },
