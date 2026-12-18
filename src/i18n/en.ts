@@ -104,6 +104,7 @@ export const en = {
   'thread.title': 'Thread',
   'thread.replies': 'Replies',
   'thread.noReplies': 'No replies yet.',
+  'thread.toFeed': 'To the feed',
 
   'profile.title': 'Profile',
   'profile.follow': 'Follow',

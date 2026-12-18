@@ -105,6 +105,7 @@ export const de: Dict = {
   'thread.title': 'Faden',
   'thread.replies': 'Antworten',
   'thread.noReplies': 'Noch keine Antworten.',
+  'thread.toFeed': 'Zum Feed',
 
   'profile.title': 'Profil',
   'profile.follow': 'Folgen',

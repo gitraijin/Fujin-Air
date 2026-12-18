@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { createContext, useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +13,7 @@ import { makeStyles, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { NoteActions } from './NoteActions';
 import { NoteContent } from './NoteContent';
+import { openNote } from '@/lib/open-note';
 
 /** How deep inside quoted notes we are: a quote in a quote in a quote only shows its text. */
 const QuoteDepth = createContext(0);
@@ -47,7 +47,7 @@ export function EmbeddedNote({
   const brief = parent || depth >= MAX_DEPTH;
 
   if (event === null && (hideMissing || parent)) return null;
-  const open = () => router.push({ pathname: '/note/[id]', params: { id } });
+  const open = () => openNote(id);
   return (
     <View style={[styles.card, parent && styles.parentCard]}>
       <Pressable onPress={open} style={styles.inner}>

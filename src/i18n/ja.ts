@@ -110,6 +110,7 @@ export const ja: Dict = {
   "thread.title": "スレッド",
   "thread.replies": "返信",
   "thread.noReplies": "まだ返信はありません。",
+  "thread.toFeed": "フィードへ",
   "profile.title": "プロフィール",
   "profile.follow": "フォロー",
   "profile.unfollow": "フォロー解除",

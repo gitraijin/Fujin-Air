@@ -110,6 +110,7 @@ export const pt: Dict = {
   "thread.title": "Conversa",
   "thread.replies": "Respostas",
   "thread.noReplies": "Ainda sem respostas.",
+  "thread.toFeed": "Para o feed",
   "profile.title": "Perfil",
   "profile.follow": "Seguir",
   "profile.unfollow": "Deixar de seguir",

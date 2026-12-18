@@ -144,6 +144,7 @@ const ICONS = {
       <Path d="M12 7.5 C11.5 5.5 12.5 3.8 14.5 3 M12 7.5 C12 6 10.8 4.8 9.5 4.5" stroke={c} />
     </>
   ),
+  home: (c: string) => <Path d="M3.5 11 L12 4 L20.5 11 M6 9.5 V20 H18 V9.5" stroke={c} />,
   storm: (c: string) => <Path d="M13.5 2.5 L6 13.5 H11.5 L10 21.5 L18 10 H12.5 Z" stroke={c} />,
 } as const;
 

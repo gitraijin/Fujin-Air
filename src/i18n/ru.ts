@@ -110,6 +110,7 @@ export const ru: Dict = {
   "thread.title": "Обсуждение",
   "thread.replies": "Ответы",
   "thread.noReplies": "Ответов пока нет.",
+  "thread.toFeed": "К ленте",
   "profile.title": "Профиль",
   "profile.follow": "Подписаться",
   "profile.unfollow": "Отписаться",

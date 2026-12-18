@@ -110,6 +110,7 @@ export const zh: Dict = {
   "thread.title": "讨论串",
   "thread.replies": "回复",
   "thread.noReplies": "还没有回复。",
+  "thread.toFeed": "回到动态",
   "profile.title": "主页",
   "profile.follow": "关注",
   "profile.unfollow": "取消关注",

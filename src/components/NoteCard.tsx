@@ -21,6 +21,7 @@ import { NoteActions } from './NoteActions';
 import { NoteContent } from './NoteContent';
 import { NoteMenu } from './NoteMenu';
 import { NoteIdContext, useNoteVisible } from '@/media/visibility';
+import { openNote } from '@/lib/open-note';
 
 /**
  * Notes whose replies need no card of the note they answer: the thread screen
@@ -107,7 +108,7 @@ function NoteBody({ note, current, onReply, repost }: { note: NostrEvent; curren
   // More notes between the start and the note answered here (not shown, the thread has them).
   const gap = rootAbove && replyTarget(parentEvent!).reply !== rootEvent!.id;
   const open = () => {
-    if (!current) router.push({ pathname: '/note/[id]', params: { id: note.id } });
+    if (!current) openNote(note.id);
   };
   const toProfile = (pubkey: string) => router.push({ pathname: '/profile/[pubkey]', params: { pubkey } });
 
@@ -175,7 +176,7 @@ function ThreadGap({ id }: { id: string }) {
   const styles = useStyles();
   const { t } = usePreferences();
   return (
-    <Pressable style={styles.parentRow} onPress={() => router.push({ pathname: '/note/[id]', params: { id } })}>
+    <Pressable style={styles.parentRow} onPress={() => openNote(id)}>
       <View style={styles.parentSide}>
         <View style={styles.gapDots}>
           {[0, 1, 2].map((i) => (
@@ -198,7 +199,7 @@ function ParentAbove({ parent }: { parent: NostrEvent }) {
   const { colors } = useTheme();
   const { lang } = usePreferences();
   const profile = useProfile(parent.pubkey);
-  const open = () => router.push({ pathname: '/note/[id]', params: { id: parent.id } });
+  const open = () => openNote(parent.id);
   return (
     <Pressable style={styles.parentRow} onPress={open}>
       <View style={styles.parentSide}>

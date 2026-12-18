@@ -1,6 +1,6 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { NetImage as Image } from '@/components/NetImage';
-import { router, useIsFocused } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import type { Filter } from 'nostr-tools/filter';
 import type { NostrEvent } from 'nostr-tools/pure';
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import { fonts, makeStyles, space, useTheme } from '@/theme';
 import { NoteCard } from './NoteCard';
 import { ReaderButton } from './ReaderOptions';
 import { Spinner } from './ui';
+import { openNote } from '@/lib/open-note';
 
 /** Scrolled this far (px), an arrow back to the top shows up. */
 const UP_ARROW_AFTER = 1500;
@@ -48,7 +49,7 @@ function Thumb({ event }: { event: NostrEvent }) {
   const styles = useStyles();
   const url = firstImage(event);
   return (
-    <Pressable style={styles.thumb} onPress={() => router.push({ pathname: '/note/[id]', params: { id: event.id } })}>
+    <Pressable style={styles.thumb} onPress={() => openNote(event.id)}>
       {url ? <Image source={{ uri: url }} style={styles.thumbImage} contentFit="cover" cachePolicy="memory-disk" recyclingKey={event.id} /> : null}
     </Pressable>
   );

@@ -3,6 +3,8 @@ import { nip19 } from 'nostr-tools';
 
 import { encodeAddress, LIVE_KIND } from '@/nostr/address';
 
+import { openNote } from './open-note';
+
 /** A NIP-19 code, with or without the `nostr:` prefix. */
 export const NOSTR_REF = /(?:nostr:)?((?:npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]+)/;
 
@@ -47,6 +49,9 @@ export function nostrRefPath(ref: string): string | null {
 export function openNostrRef(ref: string): boolean {
   const path = nostrRefPath(ref);
   if (!path) return false;
-  router.push(path as never);
+  // Notes go through openNote: inside a thread they load in the same screen.
+  const note = /^\/note\/(.+)$/.exec(path);
+  if (note) openNote(decodeURIComponent(note[1]));
+  else router.push(path as never);
   return true;
 }

@@ -16,6 +16,7 @@ import { fonts, makeStyles, space } from '@/theme';
 
 import { Avatar } from './Avatar';
 import { NoteCard } from './NoteCard';
+import { openNote } from '@/lib/open-note';
 
 /** Who sent a zap: the pubkey of the zap request inside the receipt. */
 function zapSender(event: NostrEvent): string {
@@ -97,7 +98,7 @@ function Compact({ event }: { event: NostrEvent }) {
   return (
     <Pressable
       style={styles.row}
-      onPress={() => targetId && router.push({ pathname: '/note/[id]', params: { id: targetId } })}>
+      onPress={() => targetId && openNote(targetId)}>
       <Text style={[styles.icon, event.kind === 9735 && styles.zap]}>{icon}</Text>
       <View style={styles.main}>
         <View style={styles.head}>

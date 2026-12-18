@@ -16,6 +16,7 @@ import { SEARCH_RELAYS } from '@/nostr/relays';
 import { shortNpub } from '@/nostr/keys';
 import { useT } from '@/preferences/PreferencesContext';
 import { makeStyles, space } from '@/theme';
+import { openNote } from '@/lib/open-note';
 
 function Person({ pubkey }: { pubkey: string }) {
   const styles = useStyles();
@@ -52,8 +53,8 @@ function SearchSection() {
         const d = nip19.decode(q);
         if (d.type === 'npub') return router.push({ pathname: '/profile/[pubkey]', params: { pubkey: d.data } });
         if (d.type === 'nprofile') return router.push({ pathname: '/profile/[pubkey]', params: { pubkey: d.data.pubkey } });
-        if (d.type === 'note') return router.push({ pathname: '/note/[id]', params: { id: d.data } });
-        if (d.type === 'nevent') return router.push({ pathname: '/note/[id]', params: { id: d.data.id } });
+        if (d.type === 'note') return openNote(d.data);
+        if (d.type === 'nevent') return openNote(d.data.id);
       }
     } catch {
       return setError(t('search.nothing'));
