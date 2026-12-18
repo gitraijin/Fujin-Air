@@ -2,10 +2,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { File } from 'expo-file-system';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AnimatedEmoji } from '@/components/chat/AnimatedEmoji';
 import { Sheet } from '@/components/Sheet';
+import { addMyGif, gifEventTemplate, removeMyGif, uploadGif, useMyGifs } from '@/media/my-gifs';
+import { useAccount } from '@/nostr/account';
 import { type GifHit, searchGifs } from '@/nostr/gif-search';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, useTheme } from '@/theme';
@@ -40,13 +43,54 @@ export function AttachSheet({
 }) {
   const s = useStyles();
   const { colors } = useTheme();
-  const { t } = usePreferences();
+  const { t, mediaServer } = usePreferences();
   const [tab, setTab] = useState<Tab>('menu');
   const [query, setQuery] = useState('');
   const [gifs, setGifs] = useState<GifHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const asked = useRef(0);
+  const { publish, canSign } = useAccount();
+  const mine = useMyGifs();
+  // Adding your own GIF: picked file → uploaded → words + share → saved.
+  const [adding, setAdding] = useState<{ url: string; dim?: { w: number; h: number }; x: string } | null>(null);
+  const [addBusy, setAddBusy] = useState(false);
+  const [words, setWords] = useState('');
+  const [share, setShare] = useState(false);
+
+  const pickOwnGif = async () => {
+    setError('');
+    const res = await DocumentPicker.getDocumentAsync({ type: 'image/gif', copyToCacheDirectory: true, multiple: false });
+    const a = res.canceled ? null : res.assets[0];
+    if (!a) return;
+    setAddBusy(true);
+    try {
+      const bytes = await new File(a.uri).bytes();
+      const up = await uploadGif(bytes, mediaServer);
+      setWords((a.name ?? '').replace(/\.gif$/i, '').replace(/[-_]+/g, ' '));
+      setAdding(up);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAddBusy(false);
+    }
+  };
+  const saveOwnGif = async () => {
+    if (!adding) return;
+    setAddBusy(true);
+    setError('');
+    try {
+      if (share && canSign) await publish(gifEventTemplate({ ...adding, words }));
+      addMyGif({ url: adding.url, dim: adding.dim, words: words.trim() || undefined });
+      setAdding(null);
+      setWords('');
+      setShare(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAddBusy(false);
+    }
+  };
 
   const search = async (q: string) => {
     const word = q.trim();
@@ -127,6 +171,61 @@ export function AttachSheet({
                 </Pressable>
               ))}
             </View>
+            <Text style={s.section}>{t('gif.mine')}</Text>
+            {adding ? (
+              <View style={s.addForm}>
+                <View style={s.addRow}>
+                  <Image source={{ uri: adding.url }} style={s.addPreview} contentFit="cover" autoplay />
+                  <TextInput
+                    style={[s.search, s.fill]}
+                    value={words}
+                    onChangeText={setWords}
+                    placeholder={t('gif.words')}
+                    placeholderTextColor={colors.textFaint}
+                    autoCapitalize="none"
+                  />
+                </View>
+                {canSign ? (
+                  <View style={s.addRow}>
+                    <Switch value={share} onValueChange={setShare} />
+                    <Text style={[s.chipText, s.fill]}>{t('gif.share')}</Text>
+                  </View>
+                ) : null}
+                <View style={s.addRow}>
+                  <Pressable style={s.chip} onPress={() => setAdding(null)}>
+                    <Text style={s.chipText}>{t('common.cancel')}</Text>
+                  </Pressable>
+                  <Pressable style={[s.chip, s.chipOn]} onPress={saveOwnGif} disabled={addBusy}>
+                    <Text style={[s.chipText, s.chipTextOn]}>{t('common.save')}</Text>
+                  </Pressable>
+                  {addBusy ? <ActivityIndicator color={colors.primary} /> : null}
+                </View>
+              </View>
+            ) : null}
+            <View style={s.gifGrid}>
+              <Pressable style={[s.gif, s.addTile]} onPress={pickOwnGif} disabled={addBusy}>
+                {addBusy && !adding ? <ActivityIndicator color={colors.primary} /> : <Text style={s.addPlus}>＋</Text>}
+                <Text style={s.addLabel}>{t('gif.add')}</Text>
+              </Pressable>
+              {mine.map((g) => (
+                <Pressable
+                  key={g.url}
+                  style={s.gif}
+                  onPress={() => {
+                    close();
+                    onGif(g);
+                  }}
+                  onLongPress={() =>
+                    Alert.alert(t('gif.removeTitle'), g.words ?? '', [
+                      { text: t('common.cancel'), style: 'cancel' },
+                      { text: t('gif.remove'), style: 'destructive', onPress: () => removeMyGif(g.url) },
+                    ])
+                  }>
+                  <Image source={{ uri: g.thumb ?? g.url }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
+                </Pressable>
+              ))}
+            </View>
+            <Text style={s.section}>{t('gif.found')}</Text>
             {searching ? <ActivityIndicator color={colors.primary} style={s.spin} /> : null}
             {error ? <Text style={s.hint}>{error}</Text> : null}
             {gifs && !gifs.length && !searching ? <Text style={s.hint}>{t('attach.gifNone')}</Text> : null}
@@ -197,6 +296,16 @@ const useStyles = makeStyles((colors) =>
     spin: { marginVertical: 8 },
     gifGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     gif: { width: '31.5%', aspectRatio: 1, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surface },
+    addTile: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, gap: 2 },
+    addPlus: { color: colors.primary, fontSize: 26 },
+    addLabel: { color: colors.primary, fontSize: 11, textAlign: 'center', paddingHorizontal: 4 },
+    addForm: { gap: 8, padding: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border },
+    addRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    addPreview: { width: 64, height: 64, borderRadius: 8 },
+    fill: { flex: 1 },
+    section: { color: colors.textDim, fontSize: 12, fontWeight: '700', marginTop: 4 },
+    chipOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+    chipTextOn: { color: colors.onPrimary },
     emojiBox: { gap: 8, paddingBottom: 8 },
     emojiRow: { flexDirection: 'row', justifyContent: 'space-between' },
     emoji: { width: 40, height: 46, alignItems: 'center', justifyContent: 'center' },

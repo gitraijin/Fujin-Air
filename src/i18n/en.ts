@@ -671,6 +671,15 @@ export const en = {
   'file.kind.pdf': "PDF document",
   'file.kind.file': "File",
   'file.kind.image': "Picture",
+  'gif.mine': "My GIFs",
+  'gif.found': "Found on Nostr",
+  'gif.add': "Add your own GIF",
+  'gif.words': "Keywords (optional)",
+  'gif.share': "Also share publicly on Nostr (kind 1063), so others find it",
+  'gif.removeTitle': "Remove from My GIFs?",
+  'gif.remove': "Remove",
+  'gif.addFromChat': "Add to My GIFs",
+  'gif.added': "In My GIFs",
 } as const;
 
 export type TKey = keyof typeof en;

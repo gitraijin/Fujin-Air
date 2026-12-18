@@ -672,4 +672,13 @@ export const de: Dict = {
   'file.kind.pdf': "PDF-Dokument",
   'file.kind.file': "Datei",
   'file.kind.image': "Bild",
+  'gif.mine': "Meine GIFs",
+  'gif.found': "Auf Nostr gefunden",
+  'gif.add': "Eigenes GIF hinzufügen",
+  'gif.words': "Stichwörter (optional)",
+  'gif.share': "Auch öffentlich auf Nostr teilen (kind 1063), damit andere es finden",
+  'gif.removeTitle': "Aus „Meine GIFs“ entfernen?",
+  'gif.remove': "Entfernen",
+  'gif.addFromChat': "Zu meinen GIFs",
+  'gif.added': "In „Meine GIFs“",
 };

@@ -21,6 +21,7 @@ import { ticksOf, useRoute } from '@/nostr/dm-route';
 import { shortNpub } from '@/nostr/keys';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { setOpenChat, useAppActive } from '@/notify/open-chat';
+import { addMyGif, hasMyGif } from '@/media/my-gifs';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
@@ -186,6 +187,17 @@ function MessageMenu({
           </View>
           <Button label={t('groups.reply')} variant="secondary" onPress={() => (close(), onReply())} />
           <Button label={t('route.show')} variant="secondary" onPress={() => (close(), onRoute())} />
+          {GIF_URL.test(m.content.trim()) ? (
+            <Button
+              label={hasMyGif(m.content.trim()) ? `✓ ${t('gif.added')}` : `🎞️ ${t('gif.addFromChat')}`}
+              variant="secondary"
+              disabled={hasMyGif(m.content.trim())}
+              onPress={() => {
+                addMyGif({ url: m.content.trim() });
+                close();
+              }}
+            />
+          ) : null}
           {m.kind !== 15 ? (
             <Button
               label={t('common.copy')}
@@ -201,6 +213,9 @@ function MessageMenu({
     </Sheet>
   );
 }
+
+/** A message that is just a link to a GIF (sent from the GIF picker or pasted). */
+const GIF_URL = /^https:\/\/\S+\.gif(\?\S*)?$/i;
 
 /** The emojis of the menu hop in one after the other. */
 function MenuEmoji({ emoji, index, onPress }: { emoji: string; index: number; onPress: () => void }) {
