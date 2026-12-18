@@ -27,7 +27,7 @@ async function openWithApp(uri: string, mime: string) {
 const ICON: Record<string, string> = { video: '🎬', audio: '🎵', pdf: '📄', file: '📎', image: '🖼️' };
 
 /** A file in a private message: the picture itself, or a card to open the file. */
-export function FileBubble({ meta, mine }: { meta: FileMeta; mine: boolean }) {
+export function FileBubble({ meta, mine, onLongPress }: { meta: FileMeta; mine: boolean; onLongPress?: () => void }) {
   const s = useStyles();
   const { colors } = useTheme();
   const { t } = usePreferences();
@@ -71,7 +71,7 @@ export function FileBubble({ meta, mine }: { meta: FileMeta; mine: boolean }) {
   if (kind === 'image') {
     const ratio = meta.dim ? Math.max(0.5, Math.min(2, meta.dim.w / meta.dim.h)) : 1.33;
     return (
-      <Pressable onPress={async () => { const u = await load(); if (u) openViewer([u]); }} style={[s.picture, { aspectRatio: ratio }]}>
+      <Pressable onPress={async () => { const u = await load(); if (u) openViewer([u]); }} style={[s.picture, { aspectRatio: ratio }]} onLongPress={onLongPress}>
         {uri ? (
           <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay transition={180} />
         ) : (

@@ -51,7 +51,7 @@ function recentGifs(): Promise<NostrEvent[]> {
 /** GIFs for a search word; an empty word gives the newest GIFs. */
 export async function searchGifs(query: string): Promise<GifHit[]> {
   const q = query.trim().toLowerCase();
-  if (!q) return hitsOf((await recentGifs()).slice(0, 60));
+  if (!q) return hitsOf((await recentGifs()).slice(0, 30));
   const words = q.split(/\s+/);
   const [searched, latest] = await Promise.all([
     pool.querySync(GIF_SEARCH_RELAYS, { kinds: [1063], search: q, limit: 60 }, { maxWait: 6000 }).catch(() => [] as NostrEvent[]),
@@ -61,5 +61,5 @@ export async function searchGifs(query: string): Promise<GifHit[]> {
     const w = wordsOf(e);
     return words.every((x) => w.includes(x));
   });
-  return hitsOf(matching, hitsOf(searched.filter(isGif)));
+  return hitsOf(matching, hitsOf(searched.filter(isGif))).slice(0, 30);
 }

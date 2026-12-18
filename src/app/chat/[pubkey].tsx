@@ -133,7 +133,7 @@ const Row = memo(function Row({ m, reply, reactions, animate, routeOpen, peerNam
               </Text>
             </View>
           ) : null}
-          {emojis ? <JumboEmoji emojis={emojis} /> : file ? <FileBubble meta={file} mine={m.fromMe} /> : <NoteContent content={m.content} />}
+          {emojis ? <JumboEmoji emojis={emojis} /> : file ? <FileBubble meta={file} mine={m.fromMe} onLongPress={() => anchor((a) => onMenu(m, a))} /> : <NoteContent content={m.content} onMediaLongPress={() => anchor((a) => onMenu(m, a))} />}
           <View style={s.metaRow}>
             <Text style={s.meta}>
               {shortAge(m.created_at, undefined, lang)}

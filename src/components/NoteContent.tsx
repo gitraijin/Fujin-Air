@@ -31,14 +31,14 @@ function Mention({ pubkey }: { pubkey: string }) {
 
 /** A picture of a note; when its server fails, the same blob is tried on other Blossom servers. */
 /** A picture of the note; a tap opens it full screen (zoom, swipe to the others, share). */
-function NoteImage({ url, all }: { url: string; all: string[] }) {
+function NoteImage({ url, all, onLongPress }: { url: string; all: string[]; onLongPress?: () => void }) {
   const styles = useStyles();
   const [attempt, setAttempt] = useState(0);
   const candidates = useMemo(() => [url, ...mirrorsOf(url)], [url]);
   const src = candidates[attempt];
   if (!src) return null;
   return (
-    <Pressable onPress={() => openViewer(all.map((u) => (u === url ? src : u)), all.indexOf(url))} accessibilityRole="imagebutton">
+    <Pressable onPress={() => openViewer(all.map((u) => (u === url ? src : u)), all.indexOf(url))} onLongPress={onLongPress} accessibilityRole="imagebutton">
       <FitImage uri={src} style={styles.image} onError={() => setAttempt((a) => a + 1)} />
     </Pressable>
   );
@@ -81,8 +81,11 @@ function NoteContentBody({
   collapse = false,
   collapseHeight,
   fadeColor,
+  onMediaLongPress,
 }: {
   content: string;
+  /** A long press on a picture (e.g. a chat's message menu instead of the viewer). */
+  onMediaLongPress?: () => void;
   numberOfLines?: number;
   textOnly?: boolean;
   collapse?: boolean;
@@ -217,7 +220,7 @@ function NoteContentBody({
           ))}
           {previewUrl && !quotes.length && !addresses.length ? <LinkPreview url={previewUrl} onShown={(shown) => setShownPreview(shown ? previewUrl : null)} /> : null}
           {images.slice(0, 4).map((url) => (
-            <NoteImage key={url} url={url} all={images} />
+            <NoteImage key={url} url={url} all={images} onLongPress={onMediaLongPress} />
           ))}
         </>
       )}
