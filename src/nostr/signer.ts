@@ -180,6 +180,8 @@ const PHONE_PERMS = JSON.stringify([
 
 /** Signer apps installed on this phone (empty on the web and iOS). */
 export function phoneSignerApps(): SignerApp[] {
+  // Screenshot demo build only (scripts/demo): show Kinko as if it were installed.
+  if (process.env.EXPO_PUBLIC_DEMO_RELAY) return [{ package: 'com.raijin.kinko', label: 'Kinko' }];
   try {
     return FujinNostr?.signerApps() ?? [];
   } catch {
