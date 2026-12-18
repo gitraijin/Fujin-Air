@@ -35,6 +35,7 @@ function db(): Promise<SQLiteDatabase | null> {
         CREATE INDEX IF NOT EXISTS events_kind_time ON events (kind, created_at);
         CREATE INDEX IF NOT EXISTS events_owner ON events (owner, kind);
         CREATE TABLE IF NOT EXISTS deleted (id TEXT PRIMARY KEY NOT NULL);
+        CREATE TABLE IF NOT EXISTS routes (id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, json TEXT NOT NULL);
       `);
       return d;
     })().catch((error: unknown) => {
@@ -185,5 +186,27 @@ export function forgetPrivate(owner: string) {
   return serial(async () => {
     const d = await db();
     await d?.runAsync('DELETE FROM events WHERE owner = ?', owner);
+    await d?.runAsync('DELETE FROM routes WHERE owner = ?', owner);
   });
+}
+
+/**
+ * How private messages travelled (see nostr/dm-route.ts): which relays took
+ * or brought them. Plain metadata of the account's own messages, no content.
+ */
+export function saveRoute(id: string, owner: string, json: string) {
+  return serial(async () => {
+    const d = await db();
+    try {
+      await d?.runAsync('INSERT OR REPLACE INTO routes (id, owner, json) VALUES (?, ?, ?)', id, owner, json);
+    } catch (error) {
+      console.warn('[cache] route write failed', error);
+    }
+  });
+}
+
+export async function cachedRoutes(owner: string): Promise<{ id: string; json: string }[]> {
+  const d = await db();
+  if (!d) return [];
+  return d.getAllAsync<{ id: string; json: string }>('SELECT id, json FROM routes WHERE owner = ? LIMIT 5000', owner);
 }

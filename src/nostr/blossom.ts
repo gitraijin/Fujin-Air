@@ -57,7 +57,16 @@ export async function uploadBlob(
   mime: string,
   sign: (t: EventTemplate) => Promise<NostrEvent>,
 ): Promise<string> {
-  const bytes = base64ToBytes(base64);
+  return uploadBytes(server, base64ToBytes(base64), mime, sign);
+}
+
+/** BUD-02 upload of raw bytes (e.g. an encrypted file for a private message). */
+export async function uploadBytes(
+  server: string,
+  bytes: Uint8Array,
+  mime: string,
+  sign: (t: EventTemplate) => Promise<NostrEvent>,
+): Promise<string> {
   const hash = bytesToHex(sha256(bytes));
   const now = Math.floor(Date.now() / 1000);
   const auth = await sign({
@@ -77,7 +86,8 @@ export async function uploadBlob(
       'Content-Type': mime,
       'X-SHA-256': hash,
     },
-    body: bytes.buffer as ArrayBuffer,
+    // Only the bytes themselves, also when they are a view into a larger buffer.
+    body: (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer) as ArrayBuffer,
   });
   if (!res.ok) throw new Error(res.headers.get('x-reason') || `HTTP ${res.status}`);
   const data = (await res.json()) as { url?: string; sha256?: string };

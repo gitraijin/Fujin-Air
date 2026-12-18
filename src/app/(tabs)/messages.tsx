@@ -7,7 +7,7 @@ import { GroupList } from '@/components/GroupList';
 import { Button, Header, Mono, Screen, Segmented, Spinner } from '@/components/ui';
 import { shortAge } from '@/lib/time';
 import { useAccount } from '@/nostr/account';
-import { type Conversation, useMessages } from '@/nostr/dm';
+import { type Conversation, previewOf, useMessages } from '@/nostr/dm';
 import { connectPhoneSigner, phoneSignerApps } from '@/nostr/signer';
 import { shortNpub } from '@/nostr/keys';
 import { displayName, useProfile } from '@/nostr/profiles';
@@ -30,7 +30,7 @@ function Row({ c }: { c: Conversation }) {
         </View>
         <View style={styles.head}>
           <Text style={[styles.preview, c.unread > 0 && styles.previewNew]} numberOfLines={1}>
-            {(c.last.fromMe ? '↗ ' : '') + c.last.content}
+            {(c.last.fromMe ? '↗ ' : '') + previewOf(c.last)}
           </Text>
           {c.unread > 0 ? <Text style={styles.badge}>{c.unread}</Text> : null}
         </View>

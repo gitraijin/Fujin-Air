@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { FujinBackground } from '../../modules/fujin-background';
 import { bolt11Sats } from '@/lib/bolt11';
 import { useAccount } from '@/nostr/account';
-import { useMessages } from '@/nostr/dm';
+import { previewOf, useMessages } from '@/nostr/dm';
 import { shortNpub } from '@/nostr/keys';
 import { pool, uniq } from '@/nostr/pool';
 import { displayName, getProfile, requestProfile } from '@/nostr/profiles';
@@ -78,6 +78,7 @@ export function EventNotifier() {
   useEffect(
     () =>
       onIncoming((m, known) => {
+        // In the foreground the chat list and notices show it; in the background every chat notifies.
         if (AppState.currentState === 'active' || isChatOpen(m.peer) || mutedRef.current.includes(m.peer)) return;
         const p = getNotify();
         if (known ? !p.dm : !p.dmRequests) return;
@@ -87,7 +88,7 @@ export function EventNotifier() {
             known ? 'fujin_dm' : 'fujin_dm_requests',
             t(known ? 'notify.channelDm' : 'notify.channelRequests'),
             known ? name : t('notify.requestFrom', { name }),
-            p.showText ? snippet(m.content) : t('notify.dmHidden'),
+            p.showText ? snippet(previewOf(m)) : t('notify.dmHidden'),
             `fujin:///chat/${m.peer}`,
           ),
         );

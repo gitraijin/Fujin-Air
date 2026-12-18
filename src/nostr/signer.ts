@@ -382,19 +382,18 @@ export async function unwrapGift(signer: Signer, wrap: NostrEvent): Promise<Rumo
   return { ...rumor, id: getEventHash(rumor) };
 }
 
-/** A kind-14 message to `peer`, gift-wrapped once for them and once for ourselves. */
-export async function wrapMessage(signer: Signer, me: string, peer: string, text: string): Promise<{ rumor: Rumor; forPeer: NostrEvent; forMe: NostrEvent }> {
-  const base = { pubkey: me, kind: 14, content: text, created_at: now(), tags: [['p', peer]] };
-  const rumor: Rumor = { ...base, id: getEventHash(base) };
-  const wrapFor = async (recipient: string) => {
-    const seal = await signer.signEvent({ kind: 13, created_at: randomPast(), tags: [], content: await signer.nip44Encrypt(recipient, JSON.stringify(rumor)) });
-    const ephemeral = generateSecretKey();
-    return finalizeEvent(
-      { kind: 1059, created_at: randomPast(), tags: [['p', recipient]], content: nip44.encrypt(JSON.stringify(seal), nip44.getConversationKey(ephemeral, recipient)) },
-      ephemeral,
-    );
-  };
-  const forPeer = await wrapFor(peer);
-  const forMe = await wrapFor(me);
-  return { rumor, forPeer, forMe };
+/** An unsigned private message (kind 14 text, 15 file, 7 reaction) from `me` to `peer`. */
+export function buildRumor(me: string, peer: string, template: { kind: number; content: string; tags?: string[][] }): Rumor {
+  const base = { pubkey: me, kind: template.kind, content: template.content, created_at: now(), tags: [['p', peer], ...(template.tags ?? [])] };
+  return { ...base, id: getEventHash(base) };
+}
+
+/** Gift-wraps a rumor for `recipient`; the seal is signed by the signer (app). */
+export async function wrapRumor(signer: Signer, rumor: Rumor, recipient: string): Promise<NostrEvent> {
+  const seal = await signer.signEvent({ kind: 13, created_at: randomPast(), tags: [], content: await signer.nip44Encrypt(recipient, JSON.stringify(rumor)) });
+  const ephemeral = generateSecretKey();
+  return finalizeEvent(
+    { kind: 1059, created_at: randomPast(), tags: [['p', recipient]], content: nip44.encrypt(JSON.stringify(seal), nip44.getConversationKey(ephemeral, recipient)) },
+    ephemeral,
+  );
 }

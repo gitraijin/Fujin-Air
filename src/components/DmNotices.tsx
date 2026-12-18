@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { shortAge } from '@/lib/time';
-import { type Conversation, useMessages } from '@/nostr/dm';
+import { type Conversation, previewOf, useMessages } from '@/nostr/dm';
 import { shortNpub } from '@/nostr/keys';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { usePreferences } from '@/preferences/PreferencesContext';
@@ -50,7 +50,7 @@ function Notice({ c }: { c: Conversation }) {
           {c.unread > 0 ? <View style={styles.dot} /> : null}
         </View>
         <Text style={[styles.text, c.unread > 0 && styles.textNew]} numberOfLines={3}>
-          {m.content}
+          {previewOf(m)}
         </Text>
       </View>
     </Pressable>
