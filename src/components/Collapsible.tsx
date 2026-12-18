@@ -80,9 +80,13 @@ export function Collapsible({
       return { ...s, open: !s.open };
     });
 
+  // collapsable={false}: the clip view comes and goes with its style (overflow
+  // on, then off). Fabric then flattened it away and later put it back, and
+  // with recycled rows it could insert a view it had already deleted: the app
+  // crashed ("Unable to find parentView"). Never flattened, it stays one view.
   return (
-    <View>
-      <View style={clip ? [styles.clip, { maxHeight }] : null}>
+    <View collapsable={false}>
+      <View collapsable={false} style={clip ? [styles.clip, { maxHeight }] : null}>
         <View style={styles.content} onLayout={(e) => onLayout(e.nativeEvent.layout.height)}>
           <Nested.Provider value={enabled || nested}>{children}</Nested.Provider>
         </View>
