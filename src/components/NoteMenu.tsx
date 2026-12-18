@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/nostr/account';
+import { markDeleted } from '@/nostr/deletions';
 import { pool, uniq } from '@/nostr/pool';
 import { BOOTSTRAP_RELAYS } from '@/nostr/relays';
 import { shortNpub } from '@/nostr/keys';
@@ -103,6 +104,8 @@ export function NoteMenu({ note }: { note: NostrEvent }) {
   const remove = () => {
     close();
     publish({ kind: 5, created_at: Math.floor(Date.now() / 1000), content: '', tags: [['e', note.id], ['k', String(note.kind)]] }).catch(() => {});
+    // Gone from the lists and the device cache at once, not only after the relays dropped it.
+    markDeleted([note.id]);
   };
 
   return (

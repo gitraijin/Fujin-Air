@@ -11,6 +11,7 @@ import { EventNotifier } from '@/components/EventNotifier';
 import { ImageViewerHost } from '@/components/ImageViewer';
 import { ReaderBackground } from '@/components/ReaderOptions';
 import { ReactionLayer } from '@/components/ReactionLayer';
+import { ResumeRedraw } from '@/components/ResumeRedraw';
 import { AccountProvider, useAccount } from '@/nostr/account';
 import { AudioProvider } from '@/media/audio';
 import { LiveFloat, LiveProvider } from '@/media/live';
@@ -89,6 +90,7 @@ function App() {
       <BackgroundService />
       <EventNotifier />
       <ImageViewerHost />
+      <ResumeRedraw />
     </>
   );
 }

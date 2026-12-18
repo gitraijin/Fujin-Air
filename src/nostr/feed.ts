@@ -1,9 +1,11 @@
 import type { Filter } from 'nostr-tools/filter';
 import type { NostrEvent } from 'nostr-tools/pure';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { cachedFeed, cacheEvents } from '@/lib/cache';
+
+import { checkDeletions, isDeleted, shown, useDeletions } from './deletions';
 
 import { pool } from './pool';
 
@@ -58,6 +60,8 @@ const CATCH_UP_SECONDS = 60;
 const CATCH_UP_OVERLAP = 120;
 /** Back from the background after this long: catch up at once. */
 const RESUME_AFTER_MS = 5000;
+/** How many of the newest notes on screen each catch-up asks about deletions again. */
+const RECHECK = 200;
 
 export function useFeed(filter: Filter | null, relays: string[], options: FeedOptions = {}) {
   const { mode = 'stream', page = PAGE, pollSeconds = 60, around, noCache = false, keep } = options;
@@ -68,6 +72,8 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
   const catchUpRef = useRef<() => Promise<void>>(async () => {});
   // The oldest time loaded so far, kept or not: with `keep`, paging goes on from there.
   const oldest = useRef(Infinity);
+  // The events on screen, for the deletion re-check of a catch-up.
+  const shownRef = useRef<NostrEvent[]>([]);
   // State of another filter is never shown: a new key starts empty and loading.
   const current: FeedState =
     state.key === key ? state : { key, events: [], pending: [], loading: !!filter, exhausted: false };
@@ -91,6 +97,8 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
       if (!alive || !cached.length) return;
       const fresh = cached.filter((e) => !seen.current.has(e.id) && accepted(e));
       fresh.forEach((e) => seen.current.add(e.id));
+      // The cache may still hold notes their authors deleted since.
+      checkDeletions(fresh, relays);
       update((s) => ({ ...s, events: [...s.events, ...fresh].sort(byTime) }));
     });
     const goLive = () => {
@@ -100,6 +108,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
       initial = [];
       newestShown = events.reduce((m, e) => Math.max(m, e.created_at), Math.floor(Date.now() / 1000) - 60);
       cacheEvents(events.filter((e) => e.kind === 1 || e.kind === 6));
+      checkDeletions(events, relays);
       update((s) => ({ ...s, events: [...events, ...s.events].sort(byTime), loading: false }));
     };
     let newestShown = 0;
@@ -111,6 +120,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
       fresh.forEach((e) => seen.current.add(e.id));
       newestKnown = Math.min(Math.floor(Date.now() / 1000), Math.max(newestKnown, ...fresh.map((e) => e.created_at)));
       cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
+      checkDeletions(fresh, relays);
       // Late answers of slow relays are not "new": they go quietly into the list.
       const newer = fresh.filter((e) => e.created_at > newestShown);
       const older = fresh.filter((e) => e.created_at <= newestShown);
@@ -134,6 +144,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
         quiet = [];
         if (!alive) return;
         cacheEvents(batch.filter((e) => e.kind === 1 || e.kind === 6));
+        checkDeletions(batch, relays);
         newestShown = batch.reduce((m, e) => Math.max(m, e.created_at), newestShown);
         update((s) => ({ ...s, events: [...s.events, ...batch].sort(byTime) }));
       }, 300);
@@ -181,6 +192,8 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
         const from = Math.min(newestKnown || now, now) - CATCH_UP_OVERLAP;
         const events = await pool.querySync(relays, { ...filter, since: from, limit: Math.min(page, 50) }, { maxWait: 5000 }).catch(() => []);
         if (alive) addPending(events);
+        // Deleted meanwhile? Ask again about the newest notes on screen.
+        if (alive) checkDeletions(shownRef.current.slice(0, RECHECK), relays, true);
       } finally {
         catching = false;
       }
@@ -220,7 +233,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
   const showNew = useCallback(() => {
     update((s) =>
       s.pending.length
-        ? { ...s, events: [...s.pending, ...s.events].sort((a, b) => b.created_at - a.created_at), pending: [] }
+        ? { ...s, events: [...s.pending.filter(shown), ...s.events].sort((a, b) => b.created_at - a.created_at), pending: [] }
         : s,
     );
   }, [update]);
@@ -241,6 +254,7 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
         const fresh = older.filter((e) => !seen.current.has(e.id));
         fresh.forEach((e) => seen.current.add(e.id));
         cacheEvents(fresh.filter((e) => e.kind === 1 || e.kind === 6));
+        checkDeletions(fresh, relays);
         if (!fresh.length) {
           exhausted = true;
           break;
@@ -267,9 +281,20 @@ export function useFeed(filter: Filter | null, relays: string[], options: FeedOp
     showNew();
   }, [showNew]);
 
+  // Notes deleted by their authors (NIP-09) leave the list at once.
+  const deletions = useDeletions();
+  const events = useMemo(
+    () => (deletions ? current.events.filter(shown) : current.events),
+    [current.events, deletions],
+  );
+  const pending = useMemo(() => current.pending.filter(shown), [current.pending, deletions]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    shownRef.current = events;
+  }, [events]);
+
   return {
-    events: current.events,
-    pending: current.pending.length,
+    events,
+    pending: pending.length,
     showNew,
     refresh,
     loadMore,
@@ -329,12 +354,18 @@ export function useEvent(id: string | undefined, relays: string[]): NostrEvent |
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    fetchEvent(id, relays).then((event) => alive && setFound({ id, event }));
+    fetchEvent(id, relays).then((event) => {
+      if (!alive) return;
+      setFound({ id, event });
+      if (event) checkDeletions([event], relays);
+    });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  useDeletions();
+  if (id && isDeleted(id)) return null;
   return id && found?.id === id ? found.event : undefined;
 }
 

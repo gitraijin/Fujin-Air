@@ -34,6 +34,7 @@ function db(): Promise<SQLiteDatabase | null> {
         CREATE INDEX IF NOT EXISTS events_kind_pubkey ON events (kind, pubkey, created_at);
         CREATE INDEX IF NOT EXISTS events_kind_time ON events (kind, created_at);
         CREATE INDEX IF NOT EXISTS events_owner ON events (owner, kind);
+        CREATE TABLE IF NOT EXISTS deleted (id TEXT PRIMARY KEY NOT NULL);
       `);
       return d;
     })().catch((error: unknown) => {
@@ -130,7 +131,8 @@ export async function cachedFeed(filter: Filter, limit = 40, around?: number): P
   const kinds = filter.kinds.filter((k) => k === 1 || k === 6);
   if (!kinds.length) return [];
   const params: (string | number)[] = [...kinds];
-  let where = `kind IN (${kinds.map(() => '?').join(',')})`;
+  // Notes deleted by their authors (NIP-09) never come back from the cache.
+  let where = `kind IN (${kinds.map(() => '?').join(',')}) AND id NOT IN (SELECT id FROM deleted)`;
   if (filter.authors?.length) {
     where += ` AND pubkey IN (${filter.authors.map(() => '?').join(',')})`;
     params.push(...filter.authors);
@@ -142,6 +144,33 @@ export async function cachedFeed(filter: Filter, limit = 40, around?: number): P
   const newer = await d.getAllAsync<{ json: string }>(`SELECT json FROM events WHERE ${where} AND created_at >= ? ORDER BY created_at ASC LIMIT 400`, [...params, around]);
   const older = await d.getAllAsync<{ json: string }>(`SELECT json FROM events WHERE ${where} AND created_at < ? ORDER BY created_at DESC LIMIT ?`, [...params, around, limit]);
   return parse([...newer, ...older]);
+}
+
+/** Ids of notes deleted by their authors (NIP-09), remembered across starts. */
+export async function cachedDeleted(): Promise<string[]> {
+  const d = await db();
+  if (!d) return [];
+  return (await d.getAllAsync<{ id: string }>('SELECT id FROM deleted')).map((r) => r.id);
+}
+
+/** Forgets deleted notes and remembers that they were deleted (a relay may still send them). */
+export function rememberDeleted(ids: string[]) {
+  return serial(async () => {
+    const d = await db();
+    if (!d) return;
+    try {
+      await d.withTransactionAsync(async () => {
+        for (const id of ids) {
+          await d.runAsync('DELETE FROM events WHERE id = ?', id);
+          await d.runAsync('INSERT OR IGNORE INTO deleted (id) VALUES (?)', id);
+        }
+        // A deleted note's id is enough to recognise it; keep the list from growing forever.
+        await d.runAsync('DELETE FROM deleted WHERE rowid NOT IN (SELECT rowid FROM deleted ORDER BY rowid DESC LIMIT 5000)');
+      });
+    } catch (error) {
+      console.warn('[cache] delete failed', error);
+    }
+  });
 }
 
 /** Cached private messages (still encrypted) of one account. */

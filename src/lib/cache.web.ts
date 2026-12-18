@@ -16,3 +16,7 @@ export async function cachedPrivate(_owner: string): Promise<NostrEvent[]> {
   return [];
 }
 export async function forgetPrivate(_owner: string) {}
+export async function cachedDeleted(): Promise<string[]> {
+  return [];
+}
+export async function rememberDeleted(_ids: string[]) {}
