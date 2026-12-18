@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSettled } from '@/lib/settled';
 import { fonts, makeStyles } from '@/theme';
 
 /**
@@ -91,7 +92,9 @@ const MARGIN = 10;
 /** The floating window, while a stream plays and its own screen is not in front. */
 export function LiveFloat() {
   const { track, docked } = useLive();
-  if (!track || docked.includes(track.url)) return null;
+  // Appears a frame after the screen's own view of the stream is gone (one player, one view).
+  const show = useSettled(!!track && !docked.includes(track.url));
+  if (!track || !show) return null;
   return <Floating track={track} />;
 }
 

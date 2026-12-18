@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Icon } from '@/components/Icon';
 import { hostOf } from '@/lib/link-preview';
 import { useAudio } from '@/media/audio';
+import { useSettled } from '@/lib/settled';
 import { type LiveTrack, useLive } from '@/media/live';
 import { shareMedia } from '@/media/share';
 import { useNoteVisible } from '@/media/visibility';
@@ -321,7 +322,12 @@ export function LiveBlock({ track, label }: { track: LiveTrack; label?: string }
   }, [auto]);
 
   // Only the focused screen holds the view: the floating window takes the player when it leaves.
-  if (mine && focused)
+  // One player must never sit in two views at once (Android then lost track of
+  // its views and the app crashed): the view here appears only a frame after
+  // the floating window is gone.
+  const docked = live.docked.includes(track.url);
+  const holds = useSettled(mine && focused && docked);
+  if (holds && mine && focused)
     return <PlayerView player={live.player} url={track.url} active={!live.paused} startMuted={false} shared initialPaused={live.paused} onPausedChange={live.setPaused} />;
   return (
     <Pressable style={styles.video} onPress={() => (direct && !warned ? setWarned(true) : start(track))} accessibilityRole="button" accessibilityLabel="Play video">
