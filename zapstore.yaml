@@ -13,7 +13,7 @@ description: |
   - **Reading view** everywhere: text size, serif or sans serif, line spacing, and a light, sepia or night background
   - **Articles** (NIP-23) with reading bookmarks that bring you back to where you stopped
   - **Pictures** open full screen: pinch or double tap to zoom, swipe through, share only the picture or the video
-  - **Private messages** (NIP-17, old NIP-04 read): known contacts and new requests apart, shown in the notices too
+  - **Private messages** (NIP-17, old NIP-04 read): known contacts and new requests apart, shown in the notices too; the route of every message above its bubble (which relays took it, their inbox, delivered ticks), files and pictures end-to-end encrypted, GIFs (your own too), animated emojis, reactions and replies
   - **Notifications** while connected in the background: messages, replies, zaps, reactions, reposts, each switchable; message text stays off the lock screen unless you want it
   - **Zaps** (NIP-57) with Nostr Wallet Connect or any Lightning wallet, quick zap with a tap
   - **Groups** (NIP-29) with join, chat, replies and reactions
