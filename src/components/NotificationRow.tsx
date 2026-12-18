@@ -12,7 +12,7 @@ import { useEvent } from '@/nostr/feed';
 import { shortNpub } from '@/nostr/keys';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { usePreferences } from '@/preferences/PreferencesContext';
-import { makeStyles, space } from '@/theme';
+import { fonts, makeStyles, space } from '@/theme';
 
 import { Avatar } from './Avatar';
 import { NoteCard } from './NoteCard';
@@ -90,6 +90,10 @@ function Compact({ event }: { event: NostrEvent }) {
     icon = event.content.length <= 2 ? event.content : '♥';
   }
 
+  // The person (picture or name) opens their profile, the rest of the row the note.
+  const openProfile = () => router.push({ pathname: '/profile/[pubkey]', params: { pubkey: who } });
+  const at = text.indexOf(name);
+
   return (
     <Pressable
       style={styles.row}
@@ -97,9 +101,21 @@ function Compact({ event }: { event: NostrEvent }) {
       <Text style={[styles.icon, event.kind === 9735 && styles.zap]}>{icon}</Text>
       <View style={styles.main}>
         <View style={styles.head}>
-          <Avatar pubkey={who} size={28} />
+          <Pressable onPress={openProfile} hitSlop={8} accessibilityRole="link" accessibilityLabel={name}>
+            <Avatar pubkey={who} size={28} />
+          </Pressable>
           <Text style={styles.text} numberOfLines={2}>
-            {text}
+            {at < 0 ? (
+              text
+            ) : (
+              <>
+                {text.slice(0, at)}
+                <Text style={styles.name} onPress={openProfile}>
+                  {name}
+                </Text>
+                {text.slice(at + name.length)}
+              </>
+            )}
           </Text>
           <Text style={styles.age}>{shortAge(event.created_at, undefined, lang)}</Text>
         </View>
@@ -128,6 +144,7 @@ const useStyles = makeStyles((colors) =>
     main: { flex: 1, gap: 6 },
     head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     text: { flex: 1, color: colors.text, fontSize: 14 },
+    name: { fontFamily: fonts.bold },
     age: { color: colors.textFaint, fontSize: 12 },
     snippet: { color: colors.textDim, fontSize: 13 },
     commentOn: { paddingHorizontal: space.md, paddingTop: 12 },
