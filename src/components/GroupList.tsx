@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GroupAvatar } from '@/components/GroupAvatar';
+import { PullToRefresh, systemRefresh } from '@/components/PullToRefresh';
 import { Button, Mono, Spinner } from '@/components/ui';
 import { useAccount } from '@/nostr/account';
 import { useGroupAuth } from '@/nostr/group-auth';
-import { type GroupMeta, type GroupRef, groupKey, relayHost, useGroupMetas } from '@/nostr/groups';
+import { type GroupMeta, type GroupRef, groupKey, refreshGroupMetas, relayHost, useGroupMetas } from '@/nostr/groups';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { makeStyles, space } from '@/theme';
 
@@ -41,19 +42,23 @@ export function GroupList() {
   const { groups, followsLoaded } = useAccount();
   const onauth = useGroupAuth();
   const metas = useGroupMetas(groups, onauth);
+  const refresh = () => refreshGroupMetas(groups, onauth);
   return (
-    <FlatList
-      style={styles.fill}
-      data={groups}
-      keyExtractor={(g) => groupKey(g)}
-      renderItem={({ item }) => <GroupRow group={item} meta={metas.get(groupKey(item))} />}
-      ListEmptyComponent={followsLoaded ? <Mono style={styles.help}>{t('groups.empty')}</Mono> : <Spinner size={56} style={styles.loading} />}
-      ListFooterComponent={
-        <View style={styles.footer}>
-          <Button label={t('groups.discover')} variant="secondary" onPress={() => router.push('/groups')} />
-        </View>
-      }
-    />
+    <PullToRefresh onRefresh={refresh}>
+      <FlatList
+        style={styles.fill}
+        data={groups}
+        refreshControl={systemRefresh(refresh)}
+        keyExtractor={(g) => groupKey(g)}
+        renderItem={({ item }) => <GroupRow group={item} meta={metas.get(groupKey(item))} />}
+        ListEmptyComponent={followsLoaded ? <Mono style={styles.help}>{t('groups.empty')}</Mono> : <Spinner size={56} style={styles.loading} />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <Button label={t('groups.discover')} variant="secondary" onPress={() => router.push('/groups')} />
+          </View>
+        }
+      />
+    </PullToRefresh>
   );
 }
 

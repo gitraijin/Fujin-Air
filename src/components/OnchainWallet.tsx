@@ -57,7 +57,7 @@ function useChain(address: string | null, esplora: string) {
 }
 
 /** The on-chain card of the wallet tab: Taproot address from the npub, balance, receive, send, history. */
-export function OnchainCard({ refreshKey }: { refreshKey: number }) {
+export function OnchainCard({ register }: { register: (load: () => Promise<unknown>) => () => void }) {
   const styles = useStyles();
   const { t, lang, esploraUrl } = usePreferences();
   // Sending needs the key on this device; a signer app cannot sign Bitcoin transactions.
@@ -69,9 +69,7 @@ export function OnchainCard({ refreshKey }: { refreshKey: number }) {
   const [open, setOpen] = useState(false);
   const { refresh } = chain;
 
-  useEffect(() => {
-    if (refreshKey) refresh();
-  }, [refreshKey, refresh]);
+  useEffect(() => register(refresh), [register, refresh]);
 
   if (!address) return null;
   const total = chain.balance ? chain.balance.confirmed + chain.balance.unconfirmed : null;

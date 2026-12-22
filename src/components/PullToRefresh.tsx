@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { FujinPullView } from '../../modules/fujin-pull';
 
-import { Mascot } from './Mascot';
+import { Mascot, type MascotAct } from './Mascot';
 
 /** The list follows the finger at half its way, up to this far (dp). */
 const DRAG = 0.5;
@@ -12,16 +12,36 @@ const MAX_PULL = 130;
 const TRIGGER = 84;
 /** Even a very quick answer shows the mascot running this long. */
 const MIN_RUN_MS = 900;
+/** A server that never answers does not keep the list down for good. */
+const MAX_RUN_MS = 15_000;
 const MASCOT_WIDTH = 64;
 
 /** Whether PullToRefresh works here; elsewhere lists keep the system's refresh control. */
 export const canPull = FujinPullView !== null;
 
+/** For a list inside PullToRefresh: the system's refresh control where the mascot is missing. */
+export const systemRefresh = (onRefresh: () => unknown) => (canPull ? undefined : <RefreshControl refreshing={false} onRefresh={() => void onRefresh()} />);
+
 /**
  * Pull to refresh with the mascot: he stands behind the top of the list, his
  * wind bag fills while the list is pulled down, and he runs while it loads.
+ * `busy`: for lists whose reload returns nothing but tells when it is loading.
  */
-export function PullToRefresh({ onRefresh, active = true, insetTop = 0, children }: { onRefresh: () => Promise<unknown>; active?: boolean; insetTop?: number; children: ReactNode }) {
+export function PullToRefresh({
+  onRefresh,
+  busy = false,
+  active = true,
+  insetTop = 0,
+  act = 'wind',
+  children,
+}: {
+  onRefresh: () => unknown;
+  busy?: boolean;
+  active?: boolean;
+  insetTop?: number;
+  act?: MascotAct;
+  children: ReactNode;
+}) {
   const [pull] = useState(() => new Animated.Value(0));
   const [phase, setPhase] = useState<'idle' | 'pull' | 'run'>('idle');
   const alive = useRef(true);
@@ -31,6 +51,10 @@ export function PullToRefresh({ onRefresh, active = true, insetTop = 0, children
       alive.current = false;
     };
   }, []);
+  const stillBusy = useRef(busy);
+  useEffect(() => {
+    stillBusy.current = busy;
+  }, [busy]);
   if (!FujinPullView) return children;
 
   const back = () =>
@@ -40,7 +64,10 @@ export function PullToRefresh({ onRefresh, active = true, insetTop = 0, children
   const refresh = async () => {
     setPhase('run');
     Animated.timing(pull, { toValue: TRIGGER, duration: 160, useNativeDriver: true }).start();
-    await Promise.allSettled([onRefresh(), new Promise((r) => setTimeout(r, MIN_RUN_MS))]);
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const until = Date.now() + MAX_RUN_MS;
+    await Promise.allSettled([Promise.race([onRefresh(), wait(MAX_RUN_MS)]), wait(MIN_RUN_MS)]);
+    while (alive.current && stillBusy.current && Date.now() < until) await wait(150);
     if (alive.current) back();
   };
   const breath = pull.interpolate({ inputRange: [TRIGGER * 0.3, TRIGGER], outputRange: [0, 1], extrapolate: 'clamp' });
@@ -58,7 +85,7 @@ export function PullToRefresh({ onRefresh, active = true, insetTop = 0, children
               transform: [{ translateY: Animated.divide(Animated.subtract(pull, TRIGGER), 2) }],
             },
           ]}>
-          <Mascot width={MASCOT_WIDTH} running={phase === 'run'} breath={phase === 'run' ? undefined : breath} />
+          <Mascot width={MASCOT_WIDTH} act={act} running={phase === 'run'} breath={phase === 'run' ? undefined : breath} />
         </Animated.View>
       )}
       <FujinPullView

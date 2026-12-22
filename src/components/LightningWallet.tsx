@@ -13,7 +13,7 @@ import { Sheet } from './Sheet';
 import { Button, ErrorText, Input, Label, Mono } from './ui';
 
 /** One NWC wallet as a card: name, balance, default mark, receive and send. */
-export function LightningCard({ wallet, refreshKey }: { wallet: NwcWallet; refreshKey: number }) {
+export function LightningCard({ wallet, register }: { wallet: NwcWallet; register: (load: () => Promise<unknown>) => () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, lang } = usePreferences();
@@ -29,7 +29,8 @@ export function LightningCard({ wallet, refreshKey }: { wallet: NwcWallet; refre
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet.id, refreshKey]);
+  }, [wallet.id]);
+  useEffect(() => register(() => balance(wallet.id).then(setSats)), [register, balance, wallet.id]);
 
   return (
     <View style={[styles.card, isDefault && { borderColor: colors.primary }]}>

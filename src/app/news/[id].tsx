@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { openLink } from '@/lib/open-link';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { CornerButtons, UP_ARROW_AFTER } from '@/components/CornerButtons';
 import { LinkPreview } from '@/components/LinkPreview';
 import { compactSats } from '@/components/NewsSection';
 import { Markdown } from '@/components/Markdown';
+import { PullToRefresh, systemRefresh } from '@/components/PullToRefresh';
 import { RaijinMark } from '@/components/RaijinMark';
 import { ReaderText } from '@/components/ReaderOptions';
 import { Button, ErrorText, Header, Input, Mono, Screen } from '@/components/ui';
@@ -115,72 +116,74 @@ export default function NewsItemScreen() {
       <View style={styles.top}>
         <Header title={t('news.title')} />
       </View>
-      <ScrollView
-        ref={scrollRef}
-        scrollEventThrottle={100}
-        onScroll={(e) => {
-          const far = e.nativeEvent.contentOffset.y > UP_ARROW_AFTER;
-          if (far !== farDown) setFarDown(far);
-        }}
-        contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />} keyboardShouldPersistTaps="handled">
-        {!item ? <Text style={styles.muted}>{loading ? '…' : t('common.error', { message: error })}</Text> : null}
-        {item ? (
-          <>
-            <View style={styles.itemHead}>
-              <Pressable onPress={() => setZapping(true)} hitSlop={8}>
-                <Text style={styles.bigBolt}>⚡</Text>
-              </Pressable>
-              <View style={styles.grow}>
-                <Pressable onPress={() => item.url && openLink(item.url)} disabled={!item.url}>
-                  <Text style={styles.title}>
-                    {tr.translated?.title ?? item.title}
-                    {item.domain ? <Text style={styles.domain}>{`  (${item.domain})`}</Text> : null}
-                  </Text>
+      <PullToRefresh onRefresh={reload} busy={loading}>
+        <ScrollView
+          ref={scrollRef}
+          scrollEventThrottle={100}
+          onScroll={(e) => {
+            const far = e.nativeEvent.contentOffset.y > UP_ARROW_AFTER;
+            if (far !== farDown) setFarDown(far);
+          }}
+          contentContainerStyle={styles.body}
+          refreshControl={systemRefresh(reload)} keyboardShouldPersistTaps="handled">
+          {!item ? <Text style={styles.muted}>{loading ? '…' : t('common.error', { message: error })}</Text> : null}
+          {item ? (
+            <>
+              <View style={styles.itemHead}>
+                <Pressable onPress={() => setZapping(true)} hitSlop={8}>
+                  <Text style={styles.bigBolt}>⚡</Text>
                 </Pressable>
-                <Text style={styles.meta}>
-                  <Text style={styles.sats}>{`${compactSats(item.sats)} sats`}</Text>
-                  {`  ·  ${t('news.comments', { count: item.comments })}  ·  ${relativeTime(item.event.created_at, lang)}  ·  ~${item.territory}`}
-                </Text>
-              </View>
-            </View>
-            <Pressable style={styles.authorRow} onPress={() => router.push({ pathname: '/profile/[pubkey]', params: { pubkey: item.event.pubkey } })}>
-              <Avatar pubkey={item.event.pubkey} size={28} />
-              <Text style={styles.cName}>@{displayName(author, shortNpub(item.event.pubkey))}</Text>
-            </Pressable>
-            {item.url ? <LinkPreview url={item.url} /> : null}
-            <TranslateRow tr={tr} />
-            {item.event.content ? (
-              <ReaderText>
-                <Markdown text={newsMarkdown(tr.translated?.body ?? item.event.content)} />
-              </ReaderText>
-            ) : null}
-
-            {canSign ? (
-              <View style={styles.compose}>
-                {target ? (
-                  <Pressable onPress={() => setTarget(null)}>
-                    <Mono style={styles.muted}>{`${t('news.replyTo', { name: target.name })}  ✕`}</Mono>
+                <View style={styles.grow}>
+                  <Pressable onPress={() => item.url && openLink(item.url)} disabled={!item.url}>
+                    <Text style={styles.title}>
+                      {tr.translated?.title ?? item.title}
+                      {item.domain ? <Text style={styles.domain}>{`  (${item.domain})`}</Text> : null}
+                    </Text>
                   </Pressable>
-                ) : null}
-                <Input value={text} onChangeText={setText} placeholder={t('news.commentPlaceholder')} multiline maxLength={20000} />
-                <ErrorText>{sendError}</ErrorText>
-                {limited ? <Button label={t('news.supportNoLimit')} icon={<RaijinMark size={22} />} variant="ghost" onPress={() => router.push('/storm')} /> : null}
-                <Button label={t('news.comment')} onPress={send} loading={busy} disabled={!text.trim()} />
+                  <Text style={styles.meta}>
+                    <Text style={styles.sats}>{`${compactSats(item.sats)} sats`}</Text>
+                    {`  ·  ${t('news.comments', { count: item.comments })}  ·  ${relativeTime(item.event.created_at, lang)}  ·  ~${item.territory}`}
+                  </Text>
+                </View>
               </View>
-            ) : null}
+              <Pressable style={styles.authorRow} onPress={() => router.push({ pathname: '/profile/[pubkey]', params: { pubkey: item.event.pubkey } })}>
+                <Avatar pubkey={item.event.pubkey} size={28} />
+                <Text style={styles.cName}>@{displayName(author, shortNpub(item.event.pubkey))}</Text>
+              </Pressable>
+              {item.url ? <LinkPreview url={item.url} /> : null}
+              <TranslateRow tr={tr} />
+              {item.event.content ? (
+                <ReaderText>
+                  <Markdown text={newsMarkdown(tr.translated?.body ?? item.event.content)} />
+                </ReaderText>
+              ) : null}
 
-            <ReaderText>
-              {data.comments.map((c) => (
-                <CommentView key={c.event.id} c={c} depth={0} onReply={setTarget} />
-              ))}
-            </ReaderText>
-            <Pressable onPress={() => openLink(`https://news.raijinhub.com/item/${item.event.id}`)}>
-              <Text style={[styles.web, { color: colors.primary }]}>news.raijinhub.com ↗</Text>
-            </Pressable>
-          </>
-        ) : null}
-      </ScrollView>
+              {canSign ? (
+                <View style={styles.compose}>
+                  {target ? (
+                    <Pressable onPress={() => setTarget(null)}>
+                      <Mono style={styles.muted}>{`${t('news.replyTo', { name: target.name })}  ✕`}</Mono>
+                    </Pressable>
+                  ) : null}
+                  <Input value={text} onChangeText={setText} placeholder={t('news.commentPlaceholder')} multiline maxLength={20000} />
+                  <ErrorText>{sendError}</ErrorText>
+                  {limited ? <Button label={t('news.supportNoLimit')} icon={<RaijinMark size={22} />} variant="ghost" onPress={() => router.push('/storm')} /> : null}
+                  <Button label={t('news.comment')} onPress={send} loading={busy} disabled={!text.trim()} />
+                </View>
+              ) : null}
+
+              <ReaderText>
+                {data.comments.map((c) => (
+                  <CommentView key={c.event.id} c={c} depth={0} onReply={setTarget} />
+                ))}
+              </ReaderText>
+              <Pressable onPress={() => openLink(`https://news.raijinhub.com/item/${item.event.id}`)}>
+                <Text style={[styles.web, { color: colors.primary }]}>news.raijinhub.com ↗</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </ScrollView>
+      </PullToRefresh>
       {item ? <CornerButtons showTop={farDown} onTop={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} /> : null}
       {zapping && item ? <ZapSheet recipient={item.event.pubkey} event={item.event} onClose={() => setZapping(false)} onPaid={() => setTimeout(reload, 5000)} /> : null}
     </Screen>

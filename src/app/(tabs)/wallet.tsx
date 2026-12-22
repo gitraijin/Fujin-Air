@@ -1,13 +1,28 @@
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LightningCard } from '@/components/LightningWallet';
 import { OnchainCard } from '@/components/OnchainWallet';
+import { PullToRefresh, systemRefresh } from '@/components/PullToRefresh';
 import { Sheet } from '@/components/Sheet';
 import { Button, ErrorText, Header, Input, Label, Mono, Screen } from '@/components/ui';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 import { isNwcUri, useWallet } from '@/zap/wallet';
+
+/** Each card registers how to load its balance again; pulling down waits for all of them. */
+function loaders() {
+  const loads = new Set<() => Promise<unknown>>();
+  return {
+    register: (load: () => Promise<unknown>) => {
+      loads.add(load);
+      return () => {
+        loads.delete(load);
+      };
+    },
+    refresh: () => Promise.allSettled([...loads].map((load) => load())),
+  };
+}
 
 /** Wallet tab: the on-chain Taproot wallet of the account plus any number of NWC (Lightning) wallets. */
 export default function WalletTab() {
@@ -16,7 +31,7 @@ export default function WalletTab() {
   const { t, onchain } = usePreferences();
   const wallet = useWallet();
   const [adding, setAdding] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [{ register, refresh }] = useState(loaders);
 
   return (
     <Screen padded={false}>
@@ -31,22 +46,22 @@ export default function WalletTab() {
           }
         />
       </View>
-      <ScrollView
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => setRefreshKey((k) => k + 1)} tintColor={colors.primary} colors={[colors.primary]} />}>
-        {onchain ? <OnchainCard refreshKey={refreshKey} /> : null}
-        {wallet.wallets.map((w) => (
-          <LightningCard key={w.id} wallet={w} refreshKey={refreshKey} />
-        ))}
-        {!wallet.wallets.length ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{t('wallet.emptyTitle')}</Text>
-            <Text style={styles.emptyText}>{t('wallet.emptyText')}</Text>
-            <Button label={`＋ ${t('wallet.addNwc')}`} onPress={() => setAdding(true)} />
-          </View>
-        ) : null}
-        {wallet.wallets.length > 1 ? <Mono style={styles.help}>{t('settings.walletsHelp')}</Mono> : null}
-      </ScrollView>
+      <PullToRefresh onRefresh={refresh} act="coin">
+        <ScrollView contentContainerStyle={styles.list} refreshControl={systemRefresh(refresh)}>
+          {onchain ? <OnchainCard register={register} /> : null}
+          {wallet.wallets.map((w) => (
+            <LightningCard key={w.id} wallet={w} register={register} />
+          ))}
+          {!wallet.wallets.length ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>{t('wallet.emptyTitle')}</Text>
+              <Text style={styles.emptyText}>{t('wallet.emptyText')}</Text>
+              <Button label={`＋ ${t('wallet.addNwc')}`} onPress={() => setAdding(true)} />
+            </View>
+          ) : null}
+          {wallet.wallets.length > 1 ? <Mono style={styles.help}>{t('settings.walletsHelp')}</Mono> : null}
+        </ScrollView>
+      </PullToRefresh>
       {adding ? <AddSheet onClose={() => setAdding(false)} /> : null}
     </Screen>
   );

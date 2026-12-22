@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { openLink } from '@/lib/open-link';
 import { useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { relativeTime } from '@/lib/time';
 import { type NewsItem, type NewsSort, useNewsList, useTerritories } from '@/news/news';
@@ -11,6 +11,7 @@ import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
 import { CornerButtons, UP_ARROW_AFTER } from './CornerButtons';
+import { PullToRefresh, systemRefresh } from './PullToRefresh';
 import { ReaderText } from './ReaderOptions';
 import { Chips } from './ui';
 import { ZapSheet } from './ZapSheet';
@@ -71,20 +72,22 @@ export function NewsSection() {
       </ScrollView>
       {/* Titles and lines follow the reading settings (text size, font). */}
       <ReaderText>
-      <FlatList
-        ref={listRef}
-        scrollEventThrottle={100}
-        onScroll={(e) => {
-          const far = e.nativeEvent.contentOffset.y > UP_ARROW_AFTER;
-          if (far !== farDown) setFarDown(far);
-        }}
-        data={list.data ?? []}
-        keyExtractor={(i) => i.event.id}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={list.reload} />}
-        ListEmptyComponent={<Text style={styles.empty}>{list.loading ? '…' : list.error ? t('common.error', { message: list.error }) : t('news.empty')}</Text>}
-        renderItem={({ item, index }) => <NewsRow item={item} rank={index + 1} lang={lang} />}
-      />
+      <PullToRefresh onRefresh={list.reload} busy={list.loading}>
+        <FlatList
+          ref={listRef}
+          scrollEventThrottle={100}
+          onScroll={(e) => {
+            const far = e.nativeEvent.contentOffset.y > UP_ARROW_AFTER;
+            if (far !== farDown) setFarDown(far);
+          }}
+          data={list.data ?? []}
+          keyExtractor={(i) => i.event.id}
+          contentContainerStyle={styles.list}
+          refreshControl={systemRefresh(list.reload)}
+          ListEmptyComponent={<Text style={styles.empty}>{list.loading ? '…' : list.error ? t('common.error', { message: list.error }) : t('news.empty')}</Text>}
+          renderItem={({ item, index }) => <NewsRow item={item} rank={index + 1} lang={lang} />}
+        />
+      </PullToRefresh>
       </ReaderText>
       <CornerButtons showTop={farDown} onTop={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />
     </View>

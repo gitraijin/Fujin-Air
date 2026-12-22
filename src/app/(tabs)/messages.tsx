@@ -4,6 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { GroupList } from '@/components/GroupList';
+import { PullToRefresh, systemRefresh } from '@/components/PullToRefresh';
 import { Button, Header, Mono, Screen, Segmented, Spinner } from '@/components/ui';
 import { shortAge } from '@/lib/time';
 import { useAccount } from '@/nostr/account';
@@ -122,7 +123,7 @@ function Tabs({ value, onChange }: { value: 'known' | 'requests'; onChange: (v: 
 function Direct() {
   const styles = useStyles();
   const { t } = usePreferences();
-  const { activate, available, loading, conversations, inbox, setupInbox, signerProblem } = useMessages();
+  const { activate, available, loading, conversations, inbox, setupInbox, signerProblem, refresh } = useMessages();
   useEffect(activate, [activate]);
   const [which, setWhich] = useState<'known' | 'requests'>('known');
   const shown = conversations.filter((c) => (which === 'known') === c.known);
@@ -140,21 +141,24 @@ function Direct() {
         ) : null}
       </View>
       {available && !signerProblem ? <Tabs value={which} onChange={setWhich} /> : null}
-      <FlatList
-        style={styles.fill}
-        data={shown}
-        keyExtractor={(c) => c.peer}
-        renderItem={({ item }) => <Row c={item} />}
-        ListEmptyComponent={
-          available && !signerProblem ? (
-            loading ? (
-              <Spinner size={56} style={styles.loading} />
-            ) : (
-              <Mono style={styles.help}>{t(which === 'known' ? 'dm.empty' : 'dm.noRequests')}</Mono>
-            )
-          ) : undefined
-        }
-      />
+      <PullToRefresh onRefresh={refresh} active={available}>
+        <FlatList
+          style={styles.fill}
+          data={shown}
+          refreshControl={systemRefresh(refresh)}
+          keyExtractor={(c) => c.peer}
+          renderItem={({ item }) => <Row c={item} />}
+          ListEmptyComponent={
+            available && !signerProblem ? (
+              loading ? (
+                <Spinner size={56} style={styles.loading} />
+              ) : (
+                <Mono style={styles.help}>{t(which === 'known' ? 'dm.empty' : 'dm.noRequests')}</Mono>
+              )
+            ) : undefined
+          }
+        />
+      </PullToRefresh>
     </>
   );
 }

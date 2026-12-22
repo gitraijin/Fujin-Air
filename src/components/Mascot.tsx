@@ -7,7 +7,8 @@ import { mixHex, useTheme } from '@/theme';
 /**
  * The Fujin Air mascot: a small wind spirit in pixels, after Fujin, who carries
  * the winds in a bag over his head. Drawn as rows of letters, one per pixel:
- * P body, L light (bag, belt), H horns, K dark, W glint, C cheeks.
+ * P body, L light (bag, belt), H horns, K dark, W glint, C cheeks,
+ * O coin, D its shaded edge.
  */
 const COLS = 18;
 const ROWS = 16;
@@ -19,6 +20,15 @@ const BAG = [
   '..LLLLLLLLLLLLLL..',
   '.LLLL........LLLL.',
   '.LL............LL.',
+];
+/** Lies on his head, between the horns. */
+const COIN = [
+  '.......OOOO.......',
+  '......OOWWOD......',
+  '......OOWWOD......',
+  '......OOWWOD......',
+  '......OOWWOD......',
+  '.......DDDD.......',
 ];
 const BODY = [
   '.P..H........H..P.',
@@ -56,6 +66,7 @@ function pathsOf(rows: string[], top: number): { ink: string; d: string }[] {
 
 const LAYERS = {
   bag: pathsOf(BAG, 0),
+  coin: pathsOf(COIN, 0),
   body: pathsOf(BODY, BODY_ROW),
   open: pathsOf(EYES_OPEN, EYES_ROW),
   shut: pathsOf(EYES_SHUT, EYES_ROW),
@@ -78,11 +89,19 @@ function Layer({ name, width, palette }: { name: keyof typeof LAYERS; width: num
 const half = (v: Animated.Value, second: boolean) =>
   v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: second ? [0, 0, 1, 1] : [1, 1, 0, 0] });
 
+/** What he does: carry the wind, or (in the wallet) toss a coin and catch it. */
+export type MascotAct = 'wind' | 'coin';
+
+/** The coin's flight, in pixels up, and its turning (width) on the way: one toss per turn. */
+const TOSS = { at: [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1], up: [0, 0, -3.6, -5, -3.6, 0, 0] };
+const FLIP = { at: [0, 0.12, 0.25, 0.38, 0.5, 0.63, 0.76, 0.88, 1], width: [1, 1, 0.15, 1, 0.15, 1, 0.15, 1, 1] };
+
 /**
  * `running`: he trots with the wind blowing past, for loading. `breath` (0 to 1)
- * fills his bag, for pulling down; without it the bag is full.
+ * fills his bag, for pulling down; without it the bag is full. With `act`
+ * "coin" the coin sinks onto his head instead, then he tosses it.
  */
-export function Mascot({ width = 72, running = false, breath }: { width?: number; running?: boolean; breath?: Animated.AnimatedInterpolation<number> }) {
+export function Mascot({ width = 72, running = false, act = 'wind', breath }: { width?: number; running?: boolean; act?: MascotAct; breath?: Animated.AnimatedInterpolation<number> }) {
   const { colors, settings } = useTheme();
   const accent = settings.accent ?? '#9B4DFF';
   const palette = useMemo(
@@ -93,6 +112,8 @@ export function Mascot({ width = 72, running = false, breath }: { width?: number
       K: mixHex(accent, '#000000', 0.86),
       W: '#FFFFFF',
       C: mixHex(accent, '#FF8AB4', 0.75),
+      O: '#F7931A',
+      D: '#B8640A',
     }),
     [accent],
   );
@@ -107,26 +128,30 @@ export function Mascot({ width = 72, running = false, breath }: { width?: number
     };
   }, []);
   const moving = running && !reduced;
+  const coin = act === 'coin';
   useEffect(() => {
     if (!moving) return;
     const turn = (v: Animated.Value, duration: number) => Animated.loop(Animated.timing(v, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true }));
     step.setValue(0);
     blink.setValue(0);
-    const both = [turn(step, 460), turn(blink, 2600)];
+    const both = [turn(step, coin ? 900 : 460), turn(blink, 2600)];
     both.forEach((a) => a.start());
     return () => both.forEach((a) => a.stop());
-  }, [moving, step, blink]);
+  }, [moving, coin, step, blink]);
 
   const px = width / COLS;
   const height = px * ROWS;
   const shut = blink.interpolate({ inputRange: [0, 0.899, 0.9, 0.96, 0.961, 1], outputRange: [0, 0, 1, 1, 0, 0] });
   const open = Animated.subtract(1, shut);
-  const hop = step.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -px, 0, -px, 0] });
+  // Trotting; with the coin he dips as it lands and pushes it off again.
+  const hop = coin
+    ? step.interpolate({ inputRange: [0, 0.06, 0.12, 0.2, 0.88, 0.94, 1], outputRange: [px, px, 0, -px, 0, px, px] })
+    : step.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -px, 0, -px, 0] });
   const full = breath ?? step.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.8, 1] });
   const wind = colors.textFaint;
   return (
     <View style={{ width, height }} accessible={false} importantForAccessibility="no-hide-descendants">
-      {moving
+      {moving && !coin
         ? [3, 7.5, 12].map((y, i) => (
             // The wind he lets out: short lines blowing off to both sides.
             <View key={y} style={StyleSheet.absoluteFill}>
@@ -149,14 +174,34 @@ export function Mascot({ width = 72, running = false, breath }: { width?: number
           ))
         : null}
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: hop }] }]}>
-        <Animated.View
-          style={[
-            styles.bag,
-            { height: BAG_ROWS * px, transform: [{ scaleY: full.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) }] },
-          ]}>
-          <Layer name="bag" width={width} palette={palette} />
-        </Animated.View>
+        {coin ? null : (
+          <Animated.View
+            style={[
+              styles.bag,
+              { height: BAG_ROWS * px, transform: [{ scaleY: full.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) }] },
+            ]}>
+            <Layer name="bag" width={width} palette={palette} />
+          </Animated.View>
+        )}
         <Layer name="body" width={width} palette={palette} />
+        {coin ? (
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                transform: [
+                  {
+                    translateY: breath
+                      ? breath.interpolate({ inputRange: [0, 1], outputRange: [-5 * px, 0] })
+                      : step.interpolate({ inputRange: TOSS.at, outputRange: TOSS.up.map((up) => up * px) }),
+                  },
+                  { scaleX: breath ? 1 : step.interpolate({ inputRange: FLIP.at, outputRange: FLIP.width }) },
+                ],
+              },
+            ]}>
+            <Layer name="coin" width={width} palette={palette} />
+          </Animated.View>
+        ) : null}
         <Animated.View style={[StyleSheet.absoluteFill, moving && { opacity: open }]}>
           <Layer name="open" width={width} palette={palette} />
         </Animated.View>
@@ -165,7 +210,7 @@ export function Mascot({ width = 72, running = false, breath }: { width?: number
             <Layer name="shut" width={width} palette={palette} />
           </Animated.View>
         ) : null}
-        {moving ? (
+        {moving && !coin ? (
           [false, true].map((second) => (
             <Animated.View key={String(second)} style={[StyleSheet.absoluteFill, { opacity: half(step, second) }]}>
               <Layer name={second ? 'right' : 'left'} width={width} palette={palette} />

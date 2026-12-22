@@ -259,6 +259,13 @@ export function useGroupMeta(ref: GroupRef | null, onauth?: AuthSigner): Load & 
   return { meta, parent, loading: current.loading, refused: current.refused, failed: current.failed };
 }
 
+/** Asks the relays again for the metadata of these groups; done once all answered (or gave up). */
+export async function refreshGroupMetas(refs: GroupRef[], onauth?: AuthSigner): Promise<void> {
+  const byRelay = new Map<string, string[]>();
+  for (const r of refs) byRelay.set(r.relay, [...(byRelay.get(r.relay) ?? []), r.id]);
+  await Promise.all([...byRelay].map(([relay, ids]) => new Promise<void>((resolve) => fetchMetas(relay, ids, onauth, () => resolve()))));
+}
+
 /** Looks up metadata of the given groups (the Chats list), grouped per relay. */
 export function useGroupMetas(refs: GroupRef[], onauth?: AuthSigner): Map<string, GroupMeta> {
   const all = useMetas();

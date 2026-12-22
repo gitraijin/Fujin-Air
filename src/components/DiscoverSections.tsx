@@ -2,7 +2,7 @@ import { NetImage as Image } from '@/components/NetImage';
 import { router } from 'expo-router';
 import * as nip19 from 'nostr-tools/nip19';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { relativeTime } from '@/lib/time';
 import { formatTime, useAudio } from '@/media/audio';
@@ -18,6 +18,7 @@ import { fonts, makeStyles, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { Feed } from './Feed';
 import { rememberLive } from './live-cache';
+import { PullToRefresh, systemRefresh } from './PullToRefresh';
 import { Chips, Mono } from './ui';
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -44,15 +45,17 @@ export function LiveSection() {
 
   const data = [...live, ...planned];
   return (
-    <FlatList
-      data={data}
-      keyExtractor={(s) => s.address}
-      contentContainerStyle={styles.list}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}
-      ListHeaderComponent={<Mono style={styles.help}>{t('discover.liveHelp')}</Mono>}
-      ListEmptyComponent={<Text style={styles.empty}>{loading ? '…' : t('discover.liveEmpty')}</Text>}
-      renderItem={({ item }) => <LiveCard stream={item} />}
-    />
+    <PullToRefresh onRefresh={reload} busy={loading}>
+      <FlatList
+        data={data}
+        keyExtractor={(s) => s.address}
+        contentContainerStyle={styles.list}
+        refreshControl={systemRefresh(reload)}
+        ListHeaderComponent={<Mono style={styles.help}>{t('discover.liveHelp')}</Mono>}
+        ListEmptyComponent={<Text style={styles.empty}>{loading ? '…' : t('discover.liveEmpty')}</Text>}
+        renderItem={({ item }) => <LiveCard stream={item} />}
+      />
+    </PullToRefresh>
   );
 }
 
@@ -155,14 +158,16 @@ export function PodcastSection() {
   return (
     <View style={styles.fill}>
       {chips}
-      <FlatList
-        data={episodes}
-        keyExtractor={(e) => e.event.id}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}
-        ListEmptyComponent={<Text style={styles.empty}>{loading ? '…' : t('discover.podcastEmpty')}</Text>}
-        renderItem={({ item }) => <EpisodeRow episode={item} />}
-      />
+      <PullToRefresh onRefresh={reload} busy={loading}>
+        <FlatList
+          data={episodes}
+          keyExtractor={(e) => e.event.id}
+          contentContainerStyle={styles.list}
+          refreshControl={systemRefresh(reload)}
+          ListEmptyComponent={<Text style={styles.empty}>{loading ? '…' : t('discover.podcastEmpty')}</Text>}
+          renderItem={({ item }) => <EpisodeRow episode={item} />}
+        />
+      </PullToRefresh>
     </View>
   );
 }
@@ -282,19 +287,21 @@ export function RunSection() {
           onChange={setFilter}
         />
       </View>
-      <FlatList
-        data={workouts}
-        keyExtractor={(w) => w.event.id}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}
-        ListHeaderComponent={
-          weekKm > 0 ? (
-            <Mono style={styles.help}>{t('discover.weekKm', { km: weekKm.toLocaleString(lang, { maximumFractionDigits: 1 }), count: workouts.length })}</Mono>
-          ) : undefined
-        }
-        ListEmptyComponent={<Text style={styles.empty}>{loading ? '…' : t('discover.runEmpty')}</Text>}
-        renderItem={({ item }) => <WorkoutCard workout={item} />}
-      />
+      <PullToRefresh onRefresh={reload} busy={loading}>
+        <FlatList
+          data={workouts}
+          keyExtractor={(w) => w.event.id}
+          contentContainerStyle={styles.list}
+          refreshControl={systemRefresh(reload)}
+          ListHeaderComponent={
+            weekKm > 0 ? (
+              <Mono style={styles.help}>{t('discover.weekKm', { km: weekKm.toLocaleString(lang, { maximumFractionDigits: 1 }), count: workouts.length })}</Mono>
+            ) : undefined
+          }
+          ListEmptyComponent={<Text style={styles.empty}>{loading ? '…' : t('discover.runEmpty')}</Text>}
+          renderItem={({ item }) => <WorkoutCard workout={item} />}
+        />
+      </PullToRefresh>
     </View>
   );
 }

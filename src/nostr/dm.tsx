@@ -1,6 +1,7 @@
 import * as nip04 from 'nostr-tools/nip04';
 import * as nip17 from 'nostr-tools/nip17';
 import * as nip59 from 'nostr-tools/nip59';
+import type { Filter } from 'nostr-tools/filter';
 import { type EventTemplate, finalizeEvent, type NostrEvent, type VerifiedEvent } from 'nostr-tools/pure';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -93,6 +94,8 @@ type DmContextValue = {
   signerProblem: SignerProblem;
   /** Tries the signer app again after a problem. */
   retry: () => void;
+  /** Asks the relays for messages that did not arrive by themselves. */
+  refresh: () => Promise<void>;
   /** Called for each message that arrives from someone else while the app runs. */
   onIncoming: (listener: (message: DirectMessage, known: boolean) => void) => () => void;
   /** The chat with `peer` is open: its messages count as read. */
@@ -123,6 +126,10 @@ export class DeliveryFailed extends Error {}
 
 /** Waits before trying a relay again that said "rate-limited" (ms). */
 const RATE_RETRY_MS = [2500, 7000];
+
+/** Refresh: the newest envelopes are enough (their times are up to two days off), and slow relays are not waited for. */
+const REFRESH_LIMIT = 300;
+const REFRESH_MS = 8000;
 
 /** How long a relay may take to answer a check. */
 const CHECK_MS = 6000;
@@ -208,6 +215,13 @@ export function DmProvider({ children }: { children: ReactNode }) {
     setState((st) => (st ? { ...st, loading: true, problem: null } : st));
     setAttempt((n) => n + 1);
   }, []);
+  // Set while the inbox runs: asks its relays once more (see refresh).
+  const askAgain = useRef<(() => Promise<void>) | null>(null);
+  const problem = state?.pubkey === me ? state?.problem : null;
+  const refresh = useCallback(async () => {
+    if (problem) retry();
+    else await askAgain.current?.();
+  }, [problem, retry]);
   const inboxCache = useRef(new Map<string, Promise<string[]>>());
   const current = state && state.pubkey === me ? state : null;
 
@@ -387,10 +401,35 @@ export function DmProvider({ children }: { children: ReactNode }) {
       // NIP-04 (old): kind 4 to us and from us.
       subs.push(pool.subscribeMany(relays, { kinds: [4], '#p': [me], limit: 500 }, { onauth, onevent: take(legacyQueue, false), receivedEvent }));
       subs.push(pool.subscribeMany(relays, { kinds: [4], authors: [me], limit: 500 }, { onauth, onevent: take(legacyQueue, false), receivedEvent }));
+
+      // Messages already here are skipped before decrypting (see take).
+      const once = (filter: Filter, queue: { push: (e: NostrEvent) => void }) =>
+        new Promise<void>((resolve) => {
+          const sub = pool.subscribeMany(relays, filter, {
+            onauth,
+            maxWait: REFRESH_MS,
+            onevent: take(queue, false),
+            receivedEvent,
+            oneose: () => {
+              sub.close();
+              resolve();
+            },
+            onclose: () => resolve(),
+          });
+          subs.push(sub);
+        });
+      askAgain.current = async () => {
+        await Promise.all([
+          once({ kinds: [1059], '#p': [me], limit: REFRESH_LIMIT }, wraps),
+          once({ kinds: [4], '#p': [me], limit: REFRESH_LIMIT }, legacyQueue),
+          once({ kinds: [4], authors: [me], limit: REFRESH_LIMIT }, legacyQueue),
+        ]);
+      };
     })();
 
     return () => {
       alive = false;
+      askAgain.current = null;
       wraps.stop();
       legacyQueue.stop();
       subs.forEach((s) => s.close());
@@ -636,11 +675,12 @@ export function DmProvider({ children }: { children: ReactNode }) {
       activate,
       signerProblem: current?.problem ?? null,
       retry,
+      refresh,
       onIncoming,
       markRead,
       unread,
     }),
-    [canSign, current?.loading, current?.inbox, current?.problem, conversations, messagesWith, send, sendRumor, resend, checkDelivery, reactionsWith, setupInbox, activate, retry, onIncoming, markRead, unread],
+    [canSign, current?.loading, current?.inbox, current?.problem, conversations, messagesWith, send, sendRumor, resend, checkDelivery, reactionsWith, setupInbox, activate, retry, refresh, onIncoming, markRead, unread],
   );
   return <DmContext.Provider value={value}>{children}</DmContext.Provider>;
 }
