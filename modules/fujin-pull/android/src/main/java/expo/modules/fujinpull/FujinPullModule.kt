@@ -10,6 +10,7 @@ class FujinPullModule : Module() {
     View(FujinPullView::class) {
       Events("onPull", "onRelease")
       Prop("active") { view: FujinPullView, active: Boolean -> view.active = active }
+      Prop("inverted") { view: FujinPullView, inverted: Boolean -> view.inverted = inverted }
     }
   }
 }

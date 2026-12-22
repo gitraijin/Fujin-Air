@@ -1,6 +1,6 @@
 import * as nip19 from 'nostr-tools/nip19';
 import type { EventTemplate, NostrEvent, VerifiedEvent } from 'nostr-tools/pure';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { pool } from './pool';
 import { getRelayInfo } from './relay-info';
@@ -315,6 +315,19 @@ export type ReactionSummary = Map<string, Map<string, Set<string>>>;
 export function useGroupChat(ref: GroupRef | null, onauth?: AuthSigner, limit = 150) {
   const key = ref ? groupKey(ref) : null;
   const [state, setState] = useState<ChatState>(() => emptyChat(null, false));
+  // Counts reloads: each one asks the relay anew, which also revives a
+  // subscription it had closed. What is already there stays.
+  const [round, setRound] = useState(0);
+  const answered = useRef<(() => void) | null>(null);
+  const reload = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        answered.current?.();
+        answered.current = resolve;
+        setRound((n) => n + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!ref || !key) return;
@@ -343,12 +356,14 @@ export function useGroupChat(ref: GroupRef | null, onauth?: AuthSigner, limit = 
       onevent,
       oneose() {
         if (!alive) return;
-        setState((s) => (s.key === key ? { ...s, loading: false } : emptyChat(key, false)));
+        setState((s) => (s.key === key ? { ...s, loading: false, refused: false } : emptyChat(key, false)));
+        answered.current?.();
       },
       onclose(reasons) {
         if (!alive) return;
         const refused = reasons.some((r) => isAuthReason(r.reason));
         setState((s) => (s.key === key ? { ...s, loading: false, refused } : emptyChat(key, false, refused)));
+        answered.current?.();
       },
     });
     const reactSub = pool.subscribeMany([ref.relay], { kinds: [7], '#h': [ref.id], limit: limit * 4 }, { onauth, onevent });
@@ -359,7 +374,7 @@ export function useGroupChat(ref: GroupRef | null, onauth?: AuthSigner, limit = 
       reactSub.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, onauth, limit]);
+  }, [key, onauth, limit, round]);
 
   const current = state.key === key ? state : emptyChat(key, !!key);
   const reactions = useMemo(() => {
@@ -377,7 +392,7 @@ export function useGroupChat(ref: GroupRef | null, onauth?: AuthSigner, limit = 
     }
     return out;
   }, [current.reactions]);
-  return { messages: current.messages, reactions, loading: current.loading, refused: current.refused };
+  return { messages: current.messages, reactions, loading: current.loading, refused: current.refused, reload };
 }
 
 /** Members and admins as the relay publishes them (39002 / 39001); null while unknown or hidden. */

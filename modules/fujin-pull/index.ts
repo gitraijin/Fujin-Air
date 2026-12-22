@@ -7,7 +7,9 @@ export type PullEvent = NativeSyntheticEvent<{ distance: number }>;
 export type FujinPullProps = ViewProps & {
   /** Off: touches pass through untouched. */
   active?: boolean;
-  /** The finger pulls the list down at its top; distance in dp since the pull began. */
+  /** The list inside is inverted (a chat): it can also be pulled up at its bottom. */
+  inverted?: boolean;
+  /** The finger pulls the list down at its top; distance in dp since the pull began, negative upwards. */
   onPull?: (e: PullEvent) => void;
   /** The finger let go (distance 0: the pull was cancelled). */
   onRelease?: (e: PullEvent) => void;

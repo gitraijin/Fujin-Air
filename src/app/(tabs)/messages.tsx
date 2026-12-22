@@ -9,6 +9,8 @@ import { Button, Header, Mono, Screen, Segmented, Spinner } from '@/components/u
 import { shortAge } from '@/lib/time';
 import { useAccount } from '@/nostr/account';
 import { type Conversation, previewOf, useMessages } from '@/nostr/dm';
+import { useGroupAuth } from '@/nostr/group-auth';
+import { refreshGroupMetas } from '@/nostr/groups';
 import { connectPhoneSigner, phoneSignerApps } from '@/nostr/signer';
 import { shortNpub } from '@/nostr/keys';
 import { displayName, useProfile } from '@/nostr/profiles';
@@ -44,21 +46,30 @@ function Row({ c }: { c: Conversation }) {
 export default function Messages() {
   const styles = useStyles();
   const { t } = usePreferences();
+  const { available, refresh } = useMessages();
+  const { groups } = useAccount();
+  const onauth = useGroupAuth();
+  const refreshGroups = () => refreshGroupMetas(groups, onauth);
   const [mode, setMode] = useState<'direct' | 'groups'>('direct');
   return (
     <Screen padded={false}>
       <View style={styles.top}>
         <Header title={t('dm.title')} back={false} />
-        <Segmented
-          options={[
-            { value: 'direct', label: t('groups.segmentDirect') },
-            { value: 'groups', label: t('groups.segmentGroups') },
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
       </View>
-      {mode === 'direct' ? <Direct /> : <GroupList />}
+      {/* Around all below the title: a pull may also start above the list. */}
+      <PullToRefresh onRefresh={mode === 'direct' ? refresh : refreshGroups} active={mode === 'groups' || available}>
+        <View style={styles.top}>
+          <Segmented
+            options={[
+              { value: 'direct', label: t('groups.segmentDirect') },
+              { value: 'groups', label: t('groups.segmentGroups') },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+        </View>
+        {mode === 'direct' ? <Direct /> : <GroupList refresh={refreshGroups} />}
+      </PullToRefresh>
     </Screen>
   );
 }
@@ -141,24 +152,22 @@ function Direct() {
         ) : null}
       </View>
       {available && !signerProblem ? <Tabs value={which} onChange={setWhich} /> : null}
-      <PullToRefresh onRefresh={refresh} active={available}>
-        <FlatList
-          style={styles.fill}
-          data={shown}
-          refreshControl={systemRefresh(refresh)}
-          keyExtractor={(c) => c.peer}
-          renderItem={({ item }) => <Row c={item} />}
-          ListEmptyComponent={
-            available && !signerProblem ? (
-              loading ? (
-                <Spinner size={56} style={styles.loading} />
-              ) : (
-                <Mono style={styles.help}>{t(which === 'known' ? 'dm.empty' : 'dm.noRequests')}</Mono>
-              )
-            ) : undefined
-          }
-        />
-      </PullToRefresh>
+      <FlatList
+        style={styles.fill}
+        data={shown}
+        refreshControl={systemRefresh(refresh)}
+        keyExtractor={(c) => c.peer}
+        renderItem={({ item }) => <Row c={item} />}
+        ListEmptyComponent={
+          available && !signerProblem ? (
+            loading ? (
+              <Spinner size={56} style={styles.loading} />
+            ) : (
+              <Mono style={styles.help}>{t(which === 'known' ? 'dm.empty' : 'dm.noRequests')}</Mono>
+            )
+          ) : undefined
+        }
+      />
     </>
   );
 }

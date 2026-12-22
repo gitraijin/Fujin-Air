@@ -14,20 +14,25 @@ import kotlin.math.abs
 
 /**
  * Takes over a touch once it clearly pulls down while the list inside is at
- * its top, and reports the distance. Everything else stays with the list.
+ * its top, and reports the distance. An inverted list (a chat) can also be
+ * pulled up at its bottom, where the newest is; that distance is negative.
+ * Everything else stays with the list.
  */
 class FujinPullView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   private val onPull by EventDispatcher<Map<String, Any>>()
   private val onRelease by EventDispatcher<Map<String, Any>>()
 
   var active = true
+  var inverted = false
 
   private val slop = ViewConfiguration.get(context).scaledTouchSlop
   private val density = context.resources.displayMetrics.density
   private var downX = 0f
   private var downY = 0f
   private var startY = 0f
-  private var canPull = false
+  private var canPullDown = false
+  private var canPullUp = false
+  private var direction = 1
   private var pulling = false
 
   override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -36,16 +41,20 @@ class FujinPullView(context: Context, appContext: AppContext) : ExpoView(context
         downX = ev.x
         downY = ev.y
         pulling = false
-        canPull = active && list(this)?.canScrollVertically(-1) == false
+        val list = if (active) list(this) else null
+        // React Native turns an inverted list upside down: its end is on top.
+        canPullDown = list?.canScrollVertically(if (inverted) 1 else -1) == false
+        canPullUp = inverted && list?.canScrollVertically(-1) == false
       }
       // Two fingers: a zoom, not a pull.
-      MotionEvent.ACTION_POINTER_DOWN -> canPull = false
-      MotionEvent.ACTION_MOVE -> if (canPull) {
+      MotionEvent.ACTION_POINTER_DOWN -> stay()
+      MotionEvent.ACTION_MOVE -> if (canPullDown || canPullUp) {
         val dx = ev.x - downX
         val dy = ev.y - downY
-        if (dy < -slop || abs(dx) > slop && abs(dx) > abs(dy)) {
-          canPull = false
-        } else if (dy > slop) {
+        if (abs(dx) > slop && abs(dx) > abs(dy) || dy < -slop && !canPullUp || dy > slop && !canPullDown) {
+          stay()
+        } else if (abs(dy) > slop) {
+          direction = if (dy > 0) 1 else -1
           pulling = true
           startY = ev.y
           // Presses in the list end here, so letting go opens nothing.
@@ -68,7 +77,13 @@ class FujinPullView(context: Context, appContext: AppContext) : ExpoView(context
     return true
   }
 
-  private fun distance(ev: MotionEvent): Float = maxOf(0f, ev.y - startY) / density
+  /** This touch belongs to the list. */
+  private fun stay() {
+    canPullDown = false
+    canPullUp = false
+  }
+
+  private fun distance(ev: MotionEvent): Float = direction * maxOf(0f, direction * (ev.y - startY)) / density
 
   private fun end(ev: MotionEvent, distance: Float) {
     pulling = false

@@ -12,6 +12,7 @@ import { FileBubble } from '@/components/chat/FileBubble';
 import { RouteDetails, RouteLine, TickMark } from '@/components/chat/RouteLine';
 import { NoteContent } from '@/components/NoteContent';
 import { type Anchor, burst, reactionGlyph } from '@/components/ReactionLayer';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { Sheet } from '@/components/Sheet';
 import { Button, ErrorText, Header, Input, Mono, Screen } from '@/components/ui';
 import { shortAge } from '@/lib/time';
@@ -243,7 +244,7 @@ export default function Chat() {
   const { pubkey } = useLocalSearchParams<{ pubkey: string }>();
   const profile = useProfile(pubkey);
   const peerName = displayName(profile, shortNpub(pubkey));
-  const { activate, available, messagesWith, reactionsWith, send, sendRumor, resend, checkDelivery, markRead } = useMessages();
+  const { activate, available, messagesWith, reactionsWith, send, sendRumor, resend, checkDelivery, markRead, refresh } = useMessages();
   useEffect(activate, [activate]);
   // While the chat is open its messages are read, and need no notification.
   useEffect(() => {
@@ -367,16 +368,18 @@ export default function Chat() {
         <Mono style={s.privacy}>{t('dm.privacy')}</Mono>
       </View>
       {/* Inverted: newest at the bottom, the list starts there. */}
-      <FlatList
-        ref={list}
-        inverted
-        style={s.fill}
-        contentContainerStyle={s.list}
-        data={messages}
-        keyExtractor={(m) => m.id}
-        renderItem={renderItem}
-        extraData={openRoutes}
-      />
+      <PullToRefresh inverted onRefresh={refresh} active={available}>
+        <FlatList
+          ref={list}
+          inverted
+          style={s.fill}
+          contentContainerStyle={s.list}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          renderItem={renderItem}
+          extraData={openRoutes}
+        />
+      </PullToRefresh>
       {available ? (
         <View style={s.compose}>
           <ErrorText>{error}</ErrorText>

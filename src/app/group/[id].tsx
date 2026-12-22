@@ -2,11 +2,12 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { NostrEvent } from 'nostr-tools/pure';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { GroupAvatar } from '@/components/GroupAvatar';
 import { NoteContent } from '@/components/NoteContent';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { reactionGlyph } from '@/components/ReactionLayer';
 import { Sheet } from '@/components/Sheet';
 import { Button, ErrorText, Header, Input, Mono, Screen, Spinner } from '@/components/ui';
@@ -29,6 +30,7 @@ import {
   type ReactionSummary,
   relayHost,
   replyTarget,
+  refreshGroupMetas,
   useGroupChat,
   useGroupMembers,
   useGroupMeta,
@@ -221,7 +223,7 @@ export default function Group() {
   const { account, canSign, sign, groups, followsLoaded, setGroupSaved } = useAccount();
   const me = account?.pubkey;
   const { meta, parent, loading: metaLoading, failed } = useGroupMeta(ref, onauth);
-  const { messages, reactions, loading, refused } = useGroupChat(ref, onauth);
+  const { messages, reactions, loading, refused, reload } = useGroupChat(ref, onauth);
   const { members } = useGroupMembers(ref, onauth);
   const [busy, setBusy] = useState<'' | 'save' | 'join' | 'leave' | 'send'>('');
   const [error, setError] = useState('');
@@ -340,32 +342,34 @@ export default function Group() {
         <ChannelBar relay={ref.relay} current={ref.id} ids={channelIds} parentId={parent?.id ?? (meta?.children.length ? ref.id : undefined)} />
       </View>
       {/* Inverted: newest at the bottom, the list starts there. */}
-      <FlatList
-        inverted
-        style={styles.fill}
-        contentContainerStyle={styles.list}
-        data={messages}
-        keyExtractor={(m) => m.id}
-        renderItem={({ item, index }) => {
-          const older = messages[index + 1];
-          const head = !older || older.pubkey !== item.pubkey || item.created_at - older.created_at > RUN_GAP;
-          const target = replyTarget(item);
-          return (
-            <Message
-              m={item}
-              head={head}
-              parent={target ? (byId.get(target) ?? null) : undefined}
-              reactions={(reactions as ReactionSummary).get(item.id)}
-              me={me}
-              onMenu={setMenu}
-              onReact={react}
-            />
-          );
-        }}
-        ListEmptyComponent={
-          loading ? <Spinner size={56} style={[styles.flip, styles.loading]} /> : <Mono style={[styles.help, styles.flip]}>{emptyText}</Mono>
-        }
-      />
+      <PullToRefresh inverted onRefresh={() => Promise.all([reload(), refreshGroupMetas([ref], onauth)])}>
+        <FlatList
+          inverted
+          style={styles.fill}
+          contentContainerStyle={styles.list}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          renderItem={({ item, index }) => {
+            const older = messages[index + 1];
+            const head = !older || older.pubkey !== item.pubkey || item.created_at - older.created_at > RUN_GAP;
+            const target = replyTarget(item);
+            return (
+              <Message
+                m={item}
+                head={head}
+                parent={target ? (byId.get(target) ?? null) : undefined}
+                reactions={(reactions as ReactionSummary).get(item.id)}
+                me={me}
+                onMenu={setMenu}
+                onReact={react}
+              />
+            );
+          }}
+          ListEmptyComponent={
+            loading ? <Spinner size={56} style={[styles.flip, styles.loading]} /> : <Mono style={[styles.help, styles.flip]}>{emptyText}</Mono>
+          }
+        />
+      </PullToRefresh>
       <View style={styles.bottom}>
         {!canSign ? (
           <Mono style={styles.note}>{t('groups.readonlyWrite')}</Mono>
@@ -490,7 +494,7 @@ const useStyles = makeStyles((colors) =>
     loading: { paddingTop: 80 },
     help: { color: colors.textDim, fontSize: 12, lineHeight: 18, padding: space.md },
     // The empty text sits inside the inverted list: turn it upright again.
-    flip: { transform: [{ scaleY: -1 }] },
+    flip: { transform: [Platform.OS === 'android' ? { scale: -1 } : { scaleY: -1 }] },
     msg: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md, paddingVertical: 2 },
     msgHead: { paddingTop: space.sm },
     gutter: { width: 36 },

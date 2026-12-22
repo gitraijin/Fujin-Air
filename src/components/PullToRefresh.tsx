@@ -25,12 +25,15 @@ export const systemRefresh = (onRefresh: () => unknown) => (canPull ? undefined 
 /**
  * Pull to refresh with the mascot: he stands behind the top of the list, his
  * wind bag fills while the list is pulled down, and he runs while it loads.
+ * `inverted`: for chats, whose newest is at the bottom; pulled up there, he
+ * stands below the list.
  * `busy`: for lists whose reload returns nothing but tells when it is loading.
  */
 export function PullToRefresh({
   onRefresh,
   busy = false,
   active = true,
+  inverted = false,
   insetTop = 0,
   act = 'wind',
   children,
@@ -38,11 +41,14 @@ export function PullToRefresh({
   onRefresh: () => unknown;
   busy?: boolean;
   active?: boolean;
+  inverted?: boolean;
   insetTop?: number;
   act?: MascotAct;
   children: ReactNode;
 }) {
   const [pull] = useState(() => new Animated.Value(0));
+  // Which way the list is pulled: 1 down, -1 up.
+  const [side, setSide] = useState<1 | -1>(1);
   const [phase, setPhase] = useState<'idle' | 'pull' | 'run'>('idle');
   const alive = useRef(true);
   useEffect(() => {
@@ -61,28 +67,29 @@ export function PullToRefresh({
     Animated.timing(pull, { toValue: 0, duration: 220, useNativeDriver: true }).start(({ finished }) => {
       if (finished && alive.current) setPhase('idle');
     });
-  const refresh = async () => {
+  const refresh = async (to: 1 | -1) => {
     setPhase('run');
-    Animated.timing(pull, { toValue: TRIGGER, duration: 160, useNativeDriver: true }).start();
+    Animated.timing(pull, { toValue: to * TRIGGER, duration: 160, useNativeDriver: true }).start();
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const until = Date.now() + MAX_RUN_MS;
     await Promise.allSettled([Promise.race([onRefresh(), wait(MAX_RUN_MS)]), wait(MIN_RUN_MS)]);
     while (alive.current && stillBusy.current && Date.now() < until) await wait(150);
     if (alive.current) back();
   };
-  const breath = pull.interpolate({ inputRange: [TRIGGER * 0.3, TRIGGER], outputRange: [0, 1], extrapolate: 'clamp' });
+  const pulled = Animated.multiply(pull, side);
+  const breath = pulled.interpolate({ inputRange: [TRIGGER * 0.3, TRIGGER], outputRange: [0, 1], extrapolate: 'clamp' });
   return (
-    <View style={styles.fill}>
+    <View style={[styles.fill, inverted && styles.clip]}>
       {phase === 'idle' ? null : (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.mascot,
             {
-              top: insetTop,
-              opacity: pull.interpolate({ inputRange: [TRIGGER * 0.3, TRIGGER * 0.7], outputRange: [0, 1], extrapolate: 'clamp' }),
-              // Stays in the middle of the gap above the list.
-              transform: [{ translateY: Animated.divide(Animated.subtract(pull, TRIGGER), 2) }],
+              ...(side > 0 ? { top: insetTop } : { bottom: 0 }),
+              opacity: pulled.interpolate({ inputRange: [TRIGGER * 0.3, TRIGGER * 0.7], outputRange: [0, 1], extrapolate: 'clamp' }),
+              // Stays in the middle of the gap the list leaves.
+              transform: [{ translateY: Animated.divide(Animated.subtract(pull, side * TRIGGER), 2) }],
             },
           ]}>
           <Mascot width={MASCOT_WIDTH} act={act} running={phase === 'run'} breath={phase === 'run' ? undefined : breath} />
@@ -91,14 +98,18 @@ export function PullToRefresh({
       <FujinPullView
         style={styles.fill}
         active={active && phase !== 'run'}
+        inverted={inverted}
         onPull={(e) => {
           if (phase === 'run') return;
           if (phase === 'idle') setPhase('pull');
-          pull.setValue(Math.min(MAX_PULL, e.nativeEvent.distance * DRAG));
+          const { distance } = e.nativeEvent;
+          if (distance) setSide(distance > 0 ? 1 : -1);
+          pull.setValue(Math.max(-MAX_PULL, Math.min(MAX_PULL, distance * DRAG)));
         }}
         onRelease={(e) => {
           if (phase === 'run') return;
-          if (e.nativeEvent.distance * DRAG >= TRIGGER) refresh();
+          const { distance } = e.nativeEvent;
+          if (Math.abs(distance) * DRAG >= TRIGGER) refresh(distance > 0 ? 1 : -1);
           else back();
         }}>
         <Animated.View style={[styles.fill, { transform: [{ translateY: pull }] }]}>{children}</Animated.View>
@@ -109,5 +120,7 @@ export function PullToRefresh({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // A chat's list moves up under the header, not over it.
+  clip: { overflow: 'hidden' },
   mascot: { position: 'absolute', left: 0, right: 0, height: TRIGGER, alignItems: 'center', justifyContent: 'center' },
 });

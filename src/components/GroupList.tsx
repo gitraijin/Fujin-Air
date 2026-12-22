@@ -2,11 +2,11 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GroupAvatar } from '@/components/GroupAvatar';
-import { PullToRefresh, systemRefresh } from '@/components/PullToRefresh';
+import { systemRefresh } from '@/components/PullToRefresh';
 import { Button, Mono, Spinner } from '@/components/ui';
 import { useAccount } from '@/nostr/account';
 import { useGroupAuth } from '@/nostr/group-auth';
-import { type GroupMeta, type GroupRef, groupKey, refreshGroupMetas, relayHost, useGroupMetas } from '@/nostr/groups';
+import { type GroupMeta, type GroupRef, groupKey, relayHost, useGroupMetas } from '@/nostr/groups';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { makeStyles, space } from '@/theme';
 
@@ -36,29 +36,26 @@ export function GroupRow({ group, meta, depth = 0 }: { group: GroupRef; meta?: G
 }
 
 /** The Groups segment of the Chats tab: the account's groups (kind 10009). */
-export function GroupList() {
+export function GroupList({ refresh }: { refresh: () => unknown }) {
   const styles = useStyles();
   const { t } = usePreferences();
   const { groups, followsLoaded } = useAccount();
   const onauth = useGroupAuth();
   const metas = useGroupMetas(groups, onauth);
-  const refresh = () => refreshGroupMetas(groups, onauth);
   return (
-    <PullToRefresh onRefresh={refresh}>
-      <FlatList
-        style={styles.fill}
-        data={groups}
-        refreshControl={systemRefresh(refresh)}
-        keyExtractor={(g) => groupKey(g)}
-        renderItem={({ item }) => <GroupRow group={item} meta={metas.get(groupKey(item))} />}
-        ListEmptyComponent={followsLoaded ? <Mono style={styles.help}>{t('groups.empty')}</Mono> : <Spinner size={56} style={styles.loading} />}
-        ListFooterComponent={
-          <View style={styles.footer}>
-            <Button label={t('groups.discover')} variant="secondary" onPress={() => router.push('/groups')} />
-          </View>
-        }
-      />
-    </PullToRefresh>
+    <FlatList
+      style={styles.fill}
+      data={groups}
+      refreshControl={systemRefresh(refresh)}
+      keyExtractor={(g) => groupKey(g)}
+      renderItem={({ item }) => <GroupRow group={item} meta={metas.get(groupKey(item))} />}
+      ListEmptyComponent={followsLoaded ? <Mono style={styles.help}>{t('groups.empty')}</Mono> : <Spinner size={56} style={styles.loading} />}
+      ListFooterComponent={
+        <View style={styles.footer}>
+          <Button label={t('groups.discover')} variant="secondary" onPress={() => router.push('/groups')} />
+        </View>
+      }
+    />
   );
 }
 
