@@ -17,6 +17,7 @@ import { useT } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
 import { NoteCard } from './NoteCard';
+import { canPull, PullToRefresh } from './PullToRefresh';
 import { ReaderButton } from './ReaderOptions';
 import { Spinner } from './ui';
 import { openNote } from '@/lib/open-note';
@@ -225,78 +226,81 @@ export function Feed({
 
   return (
     <View style={styles.fill}>
-      <FlashList
-        ref={listRef}
-        data={events}
-        onScroll={(e) => {
-          const y = e.nativeEvent.contentOffset.y;
-          const dy = y - offset.current;
-          offset.current = y;
-          if (autoHide) {
-            if (y < CHROME_TOP) {
-              travel.current = 0;
-              setChromeHidden(false);
-            } else if (Math.abs(dy) < 1500) {
-              // (bigger jumps are scrollToIndex/scrollToOffset, not a finger)
-              travel.current = Math.sign(dy) === Math.sign(travel.current) ? travel.current + dy : dy;
-              if (travel.current > CHROME_TRAVEL) setChromeHidden(true);
-              else if (travel.current < -CHROME_TRAVEL) setChromeHidden(false);
+      <PullToRefresh onRefresh={refresh} active={!!filter} insetTop={insetTop}>
+        <FlashList
+          ref={listRef}
+          data={events}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            const dy = y - offset.current;
+            offset.current = y;
+            if (autoHide) {
+              if (y < CHROME_TOP) {
+                travel.current = 0;
+                setChromeHidden(false);
+              } else if (Math.abs(dy) < 1500) {
+                // (bigger jumps are scrollToIndex/scrollToOffset, not a finger)
+                travel.current = Math.sign(dy) === Math.sign(travel.current) ? travel.current + dy : dy;
+                if (travel.current > CHROME_TRAVEL) setChromeHidden(true);
+                else if (travel.current < -CHROME_TRAVEL) setChromeHidden(false);
+              }
             }
+            const far = offset.current > UP_ARROW_AFTER;
+            if (far !== farDown) setFarDown(far);
+            if (restoreKey && offset.current < 40 && restored.current === restoreKey) savePosition(restoreKey, null);
+          }}
+          viewabilityConfig={VIEWABILITY}
+          onViewableItemsChanged={({ viewableItems }) => {
+            const shown = viewableItems.filter((v) => v.isViewable).map((v) => v.item as NostrEvent);
+            visibleIds.current = shown.map((e) => e.id);
+            if (focused) reportVisible(feedId, visibleIds.current);
+            const first = shown[0];
+            if (restoreKey && first && restored.current === restoreKey && offset.current >= 40) savePosition(restoreKey, { id: first.id, at: first.created_at });
+          }}
+          scrollEventThrottle={autoHide ? 32 : 200}
+          keyExtractor={(e) => e.id}
+          numColumns={gallery ? 3 : 1}
+          // The grid is scrolled fast: draw further ahead so no empty squares show.
+          drawDistance={gallery ? 2000 : undefined}
+          renderItem={({ item }) => (gallery ? <Thumb event={item} /> : render ? render(item) : <NoteCard event={item} />)}
+          refreshControl={
+            // Android: the mascot (PullToRefresh) instead.
+            filter && !canPull ? (
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                progressViewOffset={insetTop}
+                colors={[colors.primary]}
+                tintColor={colors.primary}
+                progressBackgroundColor={colors.surface}
+              />
+            ) : undefined
           }
-          const far = offset.current > UP_ARROW_AFTER;
-          if (far !== farDown) setFarDown(far);
-          if (restoreKey && offset.current < 40 && restored.current === restoreKey) savePosition(restoreKey, null);
-        }}
-        viewabilityConfig={VIEWABILITY}
-        onViewableItemsChanged={({ viewableItems }) => {
-          const shown = viewableItems.filter((v) => v.isViewable).map((v) => v.item as NostrEvent);
-          visibleIds.current = shown.map((e) => e.id);
-          if (focused) reportVisible(feedId, visibleIds.current);
-          const first = shown[0];
-          if (restoreKey && first && restored.current === restoreKey && offset.current >= 40) savePosition(restoreKey, { id: first.id, at: first.created_at });
-        }}
-        scrollEventThrottle={autoHide ? 32 : 200}
-        keyExtractor={(e) => e.id}
-        numColumns={gallery ? 3 : 1}
-        // The grid is scrolled fast: draw further ahead so no empty squares show.
-        drawDistance={gallery ? 2000 : undefined}
-        renderItem={({ item }) => (gallery ? <Thumb event={item} /> : render ? render(item) : <NoteCard event={item} />)}
-        refreshControl={
-          filter ? (
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              progressViewOffset={insetTop}
-              colors={[colors.primary]}
-              tintColor={colors.primary}
-              progressBackgroundColor={colors.surface}
-            />
-          ) : undefined
-        }
-        onEndReached={loadMore}
-        // The grid moves fast (three pictures a row): start loading well before the end.
-        onEndReachedThreshold={gallery ? 2 : 0.6}
-        ListHeaderComponent={
-          insetTop ? (
+          onEndReached={loadMore}
+          // The grid moves fast (three pictures a row): start loading well before the end.
+          onEndReachedThreshold={gallery ? 2 : 0.6}
+          ListHeaderComponent={
+            insetTop ? (
+              <>
+                <View style={{ height: insetTop }} />
+                {header}
+              </>
+            ) : (
+              header
+            )
+          }
+          ListEmptyComponent={
+            // Nothing there yet: the mascot running instead of an empty screen.
+            loading || !filter || anchorPos === undefined ? <Spinner size={64} style={styles.loading} /> : <Text style={styles.empty}>{emptyText ?? t('home.empty')}</Text>
+          }
+          ListFooterComponent={
             <>
-              <View style={{ height: insetTop }} />
-              {header}
+              {loading && events.length ? <Spinner /> : null}
+              {insetBottom ? <View style={{ height: insetBottom }} /> : null}
             </>
-          ) : (
-            header
-          )
-        }
-        ListEmptyComponent={
-          // Nothing there yet: a big turning drum instead of an empty screen.
-          loading || !filter || anchorPos === undefined ? <Spinner size={64} style={styles.loading} /> : <Text style={styles.empty}>{emptyText ?? t('home.empty')}</Text>
-        }
-        ListFooterComponent={
-          <>
-            {loading && events.length ? <Spinner /> : null}
-            {insetBottom ? <View style={{ height: insetBottom }} /> : null}
-          </>
-        }
-      />
+          }
+        />
+      </PullToRefresh>
       {/* Bottom right, above the feather: the reading settings, and far down an
           arrow back to the top. Both slide away with the chrome while scrolling down. */}
       <Animated.View

@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.raijin'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.fujinpull"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // NativeGestureUtil: tells React Native that a touch became a native gesture.
+  implementation 'com.facebook.react:react-android'
+}

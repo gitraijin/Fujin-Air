@@ -23,6 +23,7 @@ import { fonts, makeStyles, space, type ThemeColors, useTheme } from '@/theme';
 
 import { openSideMenu } from '@/lib/side-menu';
 import { BrandMark } from './BrandMark';
+import { Mascot } from './Mascot';
 import { Icon, type IconName } from './Icon';
 
 /*
@@ -77,7 +78,7 @@ export function Screen({
   );
 }
 
-function Chevron({ dir, color, size = 22 }: { dir: 'left' | 'down' | 'right'; color: string; size?: number }) {
+export function Chevron({ dir, color, size = 22 }: { dir: 'left' | 'down' | 'right'; color: string; size?: number }) {
   const d = dir === 'left' ? 'M15 5 L8 12 L15 19' : dir === 'right' ? 'M9 5 L16 12 L9 19' : 'M5 9 L12 16 L19 9';
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
@@ -245,11 +246,11 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return <Mono style={styles.error}>{String(children)}</Mono>;
 }
 
-/** Loading indicator: the drum logo, spinning. */
+/** Loading indicator: the mascot, running. */
 export function Spinner({ size = 36, style }: { size?: number; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[{ alignItems: 'center', padding: space.lg }, style]}>
-      <BrandMark size={size} spin />
+      <Mascot width={size} running />
     </View>
   );
 }
