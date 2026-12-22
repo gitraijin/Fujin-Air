@@ -102,8 +102,9 @@ const FLIP = { at: [0, 0.12, 0.25, 0.38, 0.5, 0.63, 0.76, 0.88, 1], width: [1, 1
  * "coin" the coin sinks onto his head instead, then he tosses it.
  */
 export function Mascot({ width = 72, running = false, act = 'wind', breath }: { width?: number; running?: boolean; act?: MascotAct; breath?: Animated.AnimatedInterpolation<number> }) {
-  const { colors, settings } = useTheme();
-  const accent = settings.accent ?? '#9B4DFF';
+  const { colors } = useTheme();
+  // The chosen accent color, or the theme's own while none is chosen.
+  const accent = colors.primary;
   const palette = useMemo(
     () => ({
       P: accent,

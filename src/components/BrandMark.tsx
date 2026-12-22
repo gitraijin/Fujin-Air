@@ -12,8 +12,8 @@ const PURPLE_LIGHT = '#C4A0FF';
 const PURPLE_DARK = '#160D28';
 
 /** The mark's colors for an accent: ring and face in the accent, ticks lighter, the drum skin almost black. */
-function markColors(accent: string | null): Record<string, string> {
-  if (!accent || accent.toUpperCase() === PURPLE) return {};
+function markColors(accent: string): Record<string, string> {
+  if (accent.toUpperCase() === PURPLE) return {};
   return {
     [PURPLE]: accent,
     [PURPLE_LIGHT]: mixHex(accent, '#FFFFFF', 0.45),
@@ -26,7 +26,7 @@ const LINGER_MS = 700;
 
 /**
  * The Fujin mark: one taiko drum from the spinning drum ring on raijinhub.com,
- * in the user's accent color (Fujin purple by default). `spin` turns it (not
+ * in the user's accent color, or the theme's own while none is chosen. `spin` turns it (not
  * with reduced motion): fast while something loads, or slowly like on the site
  * with a long `period`. It keeps turning through short gaps and, when it stops,
  * finishes its turn, so it always comes to rest upright.
@@ -35,8 +35,8 @@ export function BrandMark({ size = 40, spin = false, face = true, period = 1200 
   const [turn] = useState(() => new Animated.Value(0));
   const [turning, setTurning] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const { settings } = useTheme();
-  const palette = useMemo(() => markColors(settings.accent), [settings.accent]);
+  const { colors } = useTheme();
+  const palette = useMemo(() => markColors(colors.primary), [colors.primary]);
 
   useEffect(() => {
     let alive = true;
