@@ -15,16 +15,13 @@ import {
   View,
 } from 'react-native';
 
-import { fonts, makeStyles, space, useTheme } from '@/theme';
+import { fonts, makeStyles, space } from '@/theme';
 
 import { Mono } from './ui';
 
 /** Dragged this far down (or flicked), the sheet closes. */
 const CLOSE_DISTANCE = 110;
 const CLOSE_VELOCITY = 0.9;
-
-/** idle, being dragged, or far enough that letting go closes it. */
-type Phase = 'idle' | 'drag' | 'armed';
 
 /**
  * Drag-to-close for a sheet. Two ways in: the handle (bar, title, side
@@ -36,17 +33,13 @@ class SheetGesture {
   readonly drag: Animated.Value;
   private scrollY = 0;
   private onClose: () => void = () => {};
-  private onPhase: (phase: Phase) => void = () => {};
-  private phase: Phase = 'idle';
   readonly handle: PanResponderInstance;
   readonly content: PanResponderInstance;
 
   constructor(private readonly height: number) {
     this.drag = new Animated.Value(height);
     const move = (_: unknown, g: PanResponderGestureState) => {
-      const dy = Math.max(0, g.dy);
-      this.drag.setValue(dy);
-      this.setPhase(dy > CLOSE_DISTANCE ? 'armed' : 'drag');
+      this.drag.setValue(Math.max(0, g.dy));
     };
     const release = (_: unknown, g: PanResponderGestureState) => {
       if (g.dy > CLOSE_DISTANCE || g.vy > CLOSE_VELOCITY) {
@@ -56,7 +49,6 @@ class SheetGesture {
       }
     };
     const shared = {
-      onPanResponderGrant: () => this.setPhase('drag'),
       onPanResponderMove: move,
       onPanResponderRelease: release,
       onPanResponderTerminate: () => this.springBack(),
@@ -85,31 +77,23 @@ class SheetGesture {
   }
 
   private springBack() {
-    this.setPhase('idle');
-    Animated.spring(this.drag, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-  }
-
-  private setPhase(phase: Phase) {
-    if (phase === this.phase) return;
-    this.phase = phase;
-    this.onPhase(phase);
+    Animated.spring(this.drag, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
   }
 
   setScroll(y: number) {
     this.scrollY = y;
   }
 
-  setCallbacks(onClose: () => void, onPhase: (phase: Phase) => void) {
+  setOnClose(onClose: () => void) {
     this.onClose = onClose;
-    this.onPhase = onPhase;
   }
 }
 
 /**
  * A panel sliding up from the bottom. Closes with a tap outside, back, or by
  * dragging it down: at the bar, the title, the side edges, or anywhere once
- * its content is scrolled to the top. The bar shows the drag: wider in the
- * accent color while held, green once letting go would close the sheet.
+ * its content is scrolled to the top. The bar stays quiet: no color or size
+ * changes while dragging, the sheet following the finger is feedback enough.
  */
 export function Sheet({
   title,
@@ -122,13 +106,11 @@ export function Sheet({
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const { height } = useWindowDimensions();
   const [gesture] = useState(() => new SheetGesture(height));
-  const [phase, setPhase] = useState<Phase>('idle');
   const drag = gesture.drag;
   useEffect(() => {
-    gesture.setCallbacks(onClose, setPhase);
+    gesture.setOnClose(onClose);
   }, [gesture, onClose]);
   useEffect(() => gesture.open(), [gesture]);
   // Android's scroll view takes a vertical drag for itself, even with nothing to
@@ -140,18 +122,17 @@ export function Sheet({
   // The backdrop comes and goes with the sheet: the Modal itself does not
   // animate, or the backdrop would show before the sheet and stay after it.
   const fade = drag.interpolate({ inputRange: [0, height * 0.6], outputRange: [1, 0], extrapolate: 'clamp' });
-  const gripColor = phase === 'armed' ? colors.success : phase === 'drag' ? colors.primary : colors.borderStrong;
   return (
     <Modal visible transparent animationType="none" onRequestClose={() => gesture.close()}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Animated.View style={[styles.backdrop, { opacity: fade }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => gesture.close()} />
         </Animated.View>
-        <Animated.View style={[styles.sheet, phase !== 'idle' && { borderColor: gripColor }, { transform: [{ translateY: drag }] }]} {...gesture.content.panHandlers}>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY: drag }] }]} {...gesture.content.panHandlers}>
           {/* The handle: bar and title, grabs at once */}
           <View {...gesture.handle.panHandlers} style={styles.handle}>
             <View style={styles.gripArea}>
-              <View style={[styles.grip, { backgroundColor: gripColor }, phase !== 'idle' && styles.gripActive]} />
+              <View style={styles.grip} />
             </View>
             <Mono style={styles.title}>{title}</Mono>
           </View>
@@ -196,8 +177,7 @@ const useStyles = makeStyles((colors) =>
     // Bar and title together: a tall, full-width grab zone.
     handle: { marginHorizontal: -space.lg, paddingHorizontal: space.lg, marginTop: -space.sm, paddingTop: space.sm },
     gripArea: { alignItems: 'center', paddingVertical: space.md },
-    grip: { width: 48, height: 5, borderRadius: 3 },
-    gripActive: { width: 88, height: 6 },
+    grip: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong },
     title: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, marginBottom: space.sm },
     body: { gap: space.sm, paddingBottom: space.xl },
     edge: { position: 'absolute', top: 0, bottom: 0, width: space.lg },
