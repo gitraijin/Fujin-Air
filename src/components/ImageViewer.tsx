@@ -14,10 +14,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
+import { Icon } from '@/components/Icon';
 import { NetImage as Image } from '@/components/NetImage';
-import { shareMedia } from '@/media/share';
+import { canSaveImages, saveImage, shareMedia } from '@/media/share';
 import { closeViewer, useViewer } from '@/media/viewer';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, space } from '@/theme';
@@ -27,6 +27,8 @@ const DOUBLE_TAP_SCALE = 2.5;
 const DOUBLE_TAP_MS = 280;
 /** Dragged this far down (not zoomed in), the viewer closes. */
 const CLOSE_DISTANCE = 120;
+/** How long "Saved" and errors stay. */
+const MESSAGE_MS = 2500;
 
 type Touch = { pageX: number; pageY: number };
 const distance = (a: Touch, b: Touch) => Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
@@ -177,14 +179,6 @@ function ZoomImage({
   );
 }
 
-function ShareIcon() {
-  return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M12 15 V3.5 M7.5 8 L12 3.5 L16.5 8 M5 12.5 V20 H19 V12.5" />
-    </Svg>
-  );
-}
-
 /** The picture viewer, full screen over everything (opened with openViewer). */
 export function ImageViewerHost() {
   const viewer = useViewer();
@@ -199,21 +193,39 @@ function Viewer({ urls, index }: { urls: string[]; index: number }) {
   const [current, setCurrent] = useState(index);
   const [zoomed, setZoomed] = useState(false);
   const [bar, setBar] = useState(true);
-  const [sharing, setSharing] = useState(false);
-  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<'save' | 'share' | null>(null);
+  const [message, setMessage] = useState('');
   const [drag] = useState(() => new Animated.Value(0));
   const toggleBar = useCallback(() => setBar((b) => !b), []);
   const fade = drag.interpolate({ inputRange: [0, 300], outputRange: [1, 0.3], extrapolate: 'clamp' });
 
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(''), MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   const share = async () => {
-    setSharing(true);
-    setError('');
+    setBusy('share');
+    setMessage('');
     try {
       await shareMedia(urls[current], 'image');
     } catch {
-      setError(t('viewer.shareFailed'));
+      setMessage(t('viewer.shareFailed'));
     } finally {
-      setSharing(false);
+      setBusy(null);
+    }
+  };
+  const save = async () => {
+    setBusy('save');
+    setMessage('');
+    try {
+      await saveImage(urls[current]);
+      setMessage(t('viewer.saved'));
+    } catch {
+      setMessage(t('viewer.saveFailed'));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -237,16 +249,25 @@ function Viewer({ urls, index }: { urls: string[]; index: number }) {
       </Animated.View>
       {bar ? (
         <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
-          <Pressable onPress={closeViewer} hitSlop={12} accessibilityLabel={t('common.back')} style={styles.button}>
-            <Text style={styles.close}>✕</Text>
-          </Pressable>
+          <View style={styles.side}>
+            <Pressable onPress={closeViewer} hitSlop={12} accessibilityLabel={t('common.back')} style={styles.button}>
+              <Text style={styles.close}>✕</Text>
+            </Pressable>
+          </View>
           <Text style={styles.count}>{urls.length > 1 ? `${current + 1} / ${urls.length}` : ''}</Text>
-          <Pressable onPress={share} hitSlop={12} accessibilityLabel={t('viewer.share')} style={styles.button} disabled={sharing}>
-            {sharing ? <ActivityIndicator color="#fff" /> : <ShareIcon />}
-          </Pressable>
+          <View style={[styles.side, styles.actions]}>
+            {canSaveImages ? (
+              <Pressable onPress={save} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('viewer.save')} style={styles.button} disabled={busy !== null}>
+                {busy === 'save' ? <ActivityIndicator color="#fff" /> : <Icon name="download" color="#fff" size={22} />}
+              </Pressable>
+            ) : null}
+            <Pressable onPress={share} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('viewer.share')} style={styles.button} disabled={busy !== null}>
+              {busy === 'share' ? <ActivityIndicator color="#fff" /> : <Icon name="share" color="#fff" size={22} />}
+            </Pressable>
+          </View>
         </View>
       ) : null}
-      {error ? <Text style={[styles.error, { bottom: insets.bottom + space.lg }]}>{error}</Text> : null}
+      {message ? <Text accessibilityLiveRegion="polite" style={[styles.message, { bottom: insets.bottom + space.lg }]}>{message}</Text> : null}
     </Modal>
   );
 }
@@ -265,8 +286,10 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
+  side: { flex: 1, flexDirection: 'row' },
+  actions: { justifyContent: 'flex-end', gap: space.sm },
   button: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
   close: { color: '#fff', fontSize: 20 },
   count: { color: '#fff', fontFamily: fonts.medium, fontSize: 15 },
-  error: { position: 'absolute', alignSelf: 'center', color: '#fff', backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 12 },
+  message: { position: 'absolute', alignSelf: 'center', color: '#fff', backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 12 },
 });

@@ -41,6 +41,7 @@ const ICONS = {
     </>
   ),
   expand: (c: string) => <Path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" stroke={c} />,
+  download: (c: string) => <Path d="M12 3.5 V15 M7.5 10.5 L12 15 L16.5 10.5 M5 12.5 V20 H19 V12.5" stroke={c} />,
   share: (c: string) => <Path d="M12 15 V3.5 M7.5 8 L12 3.5 L16.5 8 M5 12.5 V20 H19 V12.5" stroke={c} />,
   sound: (c: string) => (
     <>
