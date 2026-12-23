@@ -52,3 +52,8 @@ python3 scripts/generate-icons.py --preview out.png
 ```
 
 ![Fujin Air mark](docs/logo-preview.png)
+
+## License
+
+[AGPL-3.0-only](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md) to combine the app
+with Google ML Kit, which is not open source.

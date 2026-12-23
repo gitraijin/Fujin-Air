@@ -76,7 +76,7 @@ Idea for later: a RaijinHub translation service paid per use in sats.
 - Name: **Fujin Air** (after Fujin 風神, the wind god; renamed from "Fujin" on 2026-11-29), same in every language; package id proposal `com.raijin.fujin`, URL scheme `nostr:` + `fujin:`
 - Logo: one taiko drum with three tomoe from the spinning drum ring on raijinhub.com, in Fujin Air purple; it spins slowly on the start screen like on the site (`scripts/generate-icons.py`; since 2026-11-27)
 - Colors: primary `#9B4DFF`, accent `#C4A0FF`, background `#0A0614`
-- License: AGPL-3.0 like Raijin Wallet (open: confirm)
+- License: AGPL-3.0-only like Raijin Wallet, with an exception for Google ML Kit (LICENSE-EXCEPTION.md)
 
 ## 6. Open questions
 
