@@ -7,7 +7,8 @@ Fujin Air can translate notes into your language. Translation is off by default;
 on, it runs on the phone (Google ML Kit, which reports usage data but never the text to Google)
 or with your own LibreTranslate server or DeepL key.
 
-Status: **beta, version 0.1.0** (Android). Get it on [Zapstore](https://zapstore.dev/apps/com.raijin.fujin);
+Status: **beta** (Android). Get it on [Zapstore](https://zapstore.dev/apps/com.raijin.fujin) or from the
+[releases](https://github.com/gitraijin/Fujin-Air/releases/latest);
 more on [raijinhub.com/fujin](https://raijinhub.com/fujin/). Concept: [docs/00-concept.md](docs/00-concept.md),
 roadmap: [docs/01-roadmap.md](docs/01-roadmap.md).
 
