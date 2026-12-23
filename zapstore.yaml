@@ -11,6 +11,7 @@ description: |
 
   - **Feeds**: your circle and everyone, threads with nesting, quotes as cards, reposts, long notes folded with "Show more"
   - **Reading view** everywhere: text size, serif or sans serif, line spacing, and a light, sepia or night background
+  - **Red night light**: nothing but red on black, no green and no blue, also in pictures and videos; dims the picture instead of the screen, so OLED panels flicker less
   - **Articles** (NIP-23) with reading bookmarks that bring you back to where you stopped
   - **Pictures** open full screen: pinch or double tap to zoom, swipe through, save to the gallery, share only the picture or the video
   - **Private messages** (NIP-17, old NIP-04 read): known contacts and new requests apart, shown in the notices too; the route of every message above its bubble (which relays took it, their inbox, delivered ticks), files and pictures end-to-end encrypted, GIFs (your own too), animated emojis, reactions and replies
