@@ -10,6 +10,7 @@ import { BackgroundService } from '@/components/BackgroundService';
 import { EventNotifier } from '@/components/EventNotifier';
 import { ImageViewerHost } from '@/components/ImageViewer';
 import { ReaderBackground } from '@/components/ReaderOptions';
+import { RedNight } from '@/components/RedNight';
 import { ReactionLayer } from '@/components/ReactionLayer';
 import { ResumeRedraw } from '@/components/ResumeRedraw';
 import { AccountProvider, useAccount } from '@/nostr/account';
@@ -18,6 +19,7 @@ import { LiveFloat, LiveProvider } from '@/media/live';
 import { StormProvider } from '@/storm/storm';
 import { DmProvider } from '@/nostr/dm';
 import { PreferencesProvider, usePreferences } from '@/preferences/PreferencesContext';
+import { useReader } from '@/reader/reader';
 import { ThemeProvider, useTheme } from '@/theme';
 import { WalletProvider } from '@/zap/wallet';
 import { installTorFetch } from '@/net/fetch';
@@ -71,6 +73,7 @@ export default function RootLayout() {
 
 function App() {
   const { colors, dark, loaded: themeLoaded } = useTheme();
+  const red = useReader().mode === 'red';
   const { loaded: prefsLoaded } = usePreferences();
   const { loaded: accountLoaded } = useAccount();
   const [fontsLoaded, fontError] = useFonts({ Manrope_400Regular, Manrope_600SemiBold, Manrope_700Bold });
@@ -83,7 +86,9 @@ function App() {
   if (!ready) return null;
   return (
     <>
-      <StatusBar style={dark ? 'light' : 'dark'} />
+      {/* The status bar belongs to the system and stays white: hidden in the red night mode. */}
+      <StatusBar style={dark ? 'light' : 'dark'} hidden={red} />
+      <RedNight />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }} />
       <LiveFloat />
       <ReactionLayer />

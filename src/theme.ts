@@ -54,6 +54,12 @@ const BUILT_IN: Theme[] = [
   t('sakura', 'Sakura', false, ['#FFF5F8', '#FFFFFF', '#F6D6E1', '#E9B3C6', '#2A1420', '#7A4D60', '#B58A9C', '#D6336C', '#8E44AD', '#C0263F', '#2E7D32', '#FFFFFF']),
 ];
 
+/**
+ * Red night mode: red only, on black. Not in the theme list: it lies over the
+ * chosen theme and comes with the window filter in modules/fujin-night.
+ */
+export const RED_COLORS: ThemeColors = t('red', 'Red', true, ['#000000', '#140000', '#480000', '#700000', '#FF0000', '#DC0000', '#A80000', '#FF0000', '#DC0000', '#FF0000', '#DC0000', '#000000']).colors;
+
 /** All known themes: built-in first, then installed packs. */
 export const themes: Record<ThemeName, Theme> = Object.fromEntries(BUILT_IN.map((x) => [x.name, x]));
 export const THEME_ORDER: ThemeName[] = BUILT_IN.map((x) => x.name);

@@ -14,6 +14,7 @@ import { shareMedia } from '@/media/share';
 import { useNoteVisible } from '@/media/visibility';
 import { torAvailable, useTorMode } from '@/net/tor';
 import { usePreferences } from '@/preferences/PreferencesContext';
+import { useReader } from '@/reader/reader';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
 const SPEEDS = [1, 1.25, 1.5, 2];
@@ -73,6 +74,7 @@ export function PlayerView({
   const styles = useStyles();
   const { colors } = useTheme();
   const view = useRef<VideoView>(null);
+  const red = useReader().mode === 'red';
   const bar = useRef<ComponentRef<typeof View>>(null);
   const barBox = useRef({ x: 0, width: 1 });
   const [muted, setMuted] = useState(shared ? player.muted : startMuted);
@@ -149,6 +151,8 @@ export function PlayerView({
     <View style={styles.video} onStartShouldSetResponder={() => true}>
       <VideoView
         ref={view}
+        // A SurfaceView lies outside the window and would keep its colours in the red night mode.
+        surfaceType={red ? 'textureView' : 'surfaceView'}
         player={player}
         style={StyleSheet.absoluteFill}
         nativeControls={full}
@@ -239,14 +243,17 @@ export function PlayerView({
               accessibilityLabel="Share">
               {sharing ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Icon name="share" color="#FFFFFF" size={18} />}
             </Pressable>
-            <Pressable
-              style={styles.chip}
-              hitSlop={6}
-              onPress={() => view.current?.enterFullscreen().catch(() => {})}
-              accessibilityRole="button"
-              accessibilityLabel="Fullscreen">
-              <Icon name="expand" color="#FFFFFF" size={18} />
-            </Pressable>
+            {/* Fullscreen is a window of its own with its own video surface: not in the red night mode. */}
+            {red ? null : (
+              <Pressable
+                style={styles.chip}
+                hitSlop={6}
+                onPress={() => view.current?.enterFullscreen().catch(() => {})}
+                accessibilityRole="button"
+                accessibilityLabel="Fullscreen">
+                <Icon name="expand" color="#FFFFFF" size={18} />
+              </Pressable>
+            )}
           </View>
         </View>
       ) : muted ? (

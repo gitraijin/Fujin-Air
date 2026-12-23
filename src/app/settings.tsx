@@ -9,6 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { FeedSettings, OnchainSettings } from '@/components/FeedSettings';
 import { ReactionSettings } from '@/components/ReactionSettings';
 import { QrSettings } from '@/components/QrSettings';
+import { RedSettings } from '@/components/RedNight';
 import { ThemePicker } from '@/components/ThemePicker';
 import { TorSettings } from '@/components/TorSettings';
 import { BackgroundSettings } from '@/components/BackgroundSettings';
@@ -243,6 +244,7 @@ export default function Settings() {
       </Panel>
 
       <Panel label={t('settings.theme')} icon="design" collapsible defaultOpen={false}>
+        <RedSettings />
         <ThemePicker />
         <QrSettings />
       </Panel>

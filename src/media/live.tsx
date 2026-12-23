@@ -6,6 +6,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimension
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSettled } from '@/lib/settled';
+import { useReader } from '@/reader/reader';
 import { fonts, makeStyles } from '@/theme';
 
 /**
@@ -104,6 +105,7 @@ function Floating({ track }: { track: LiveTrack }) {
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const red = useReader().mode === 'red';
   // Starts bottom right, above the tab bar and the feather button. State, not
   // refs: created once, read during render (the drag position lives in `at`).
   const [drag] = useState(() => {
@@ -125,7 +127,7 @@ function Floating({ track }: { track: LiveTrack }) {
 
   return (
     <Animated.View style={[styles.box, { transform: drag.transform }]} {...drag.handlers}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="cover" />
+      <VideoView player={player} surfaceType={red ? 'textureView' : 'surfaceView'} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="cover" />
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={() => router.push({ pathname: '/live/[naddr]', params: { naddr: track.naddr } })}

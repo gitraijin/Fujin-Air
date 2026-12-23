@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Sheet } from '@/components/Sheet';
 import type { TKey } from '@/i18n';
 import { Segmented } from '@/components/ui';
+import { RedOptions } from '@/components/RedNight';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { READER_MODES, READER_SIZES, readerColors, type ReaderMode, updateReader, useReader, WIDE_SPACING } from '@/reader/reader';
 import { fonts, makeStyles, space, ThemeOverride, useTheme } from '@/theme';
@@ -14,15 +15,17 @@ const MODE_LABEL: Record<ReaderMode, TKey> = {
   light: 'reader.light',
   sepia: 'reader.sepia',
   night: 'reader.night',
+  red: 'reader.red',
 };
 
-/** The reading background (app, light, sepia, night) for the whole app; the status bar follows the theme. */
+/** The reading background (app, light, sepia, night, red) for the whole app; the status bar follows the theme. */
 export function ReaderBackground({ children }: { children: ReactNode }) {
   const { mode } = useReader();
   const { colors: app } = useTheme();
   // The reading backgrounds keep the accent colour chosen in the settings.
   const look = useMemo(() => {
     const base = readerColors(mode);
+    if (mode === 'red') return base;
     return base ? { ...base, colors: { ...base.colors, primary: app.primary, onPrimary: app.onPrimary } } : null;
   }, [mode, app.primary, app.onPrimary]);
   // Always the same tree: switching the background must not rebuild the
@@ -132,6 +135,7 @@ function ReaderSheet({ onClose, bookmark }: { onClose: () => void; bookmark?: Bo
             );
           })}
         </View>
+        {reader.mode === 'red' ? <RedOptions /> : null}
 
         <Text style={styles.label}>{t('reader.size')}</Text>
         <View style={styles.sizeRow}>
