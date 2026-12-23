@@ -440,6 +440,8 @@ export const it: Dict = {
   "discover.distance": "Distanza",
   "discover.time": "Tempo",
   "discover.pace": "Passo",
+  "settings.youtube": "YouTube nelle note",
+  "settings.youtubeHelp": "Mostra immagine e titolo dei link YouTube e riproduce il video nella nota quando lo tocchi. Già con l’immagine Google vede il tuo indirizzo IP; con la riproduzione riceve altri dati. Disattivato: un link normale, Fujin Air non chiede nulla a Google. Richiede le anteprime dei link.",
   "settings.autoplay": "Riproduci video automaticamente",
   "settings.autoplayHelp": "I video si caricano da soli e partono senza audio finché sono sullo schermo. Attiva l’audio nei controlli. Usa più dati mobili.",
   "storm.title": "Parte della tempesta",

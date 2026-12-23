@@ -15,6 +15,7 @@ import { EmbeddedNote } from './EmbeddedNote';
 import { FitImage } from './FitImage';
 import { LinkPreview } from './LinkPreview';
 import { AudioBlock, VideoBlock } from './MediaBlocks';
+import { youtubeId } from '@/media/youtube';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { displayName, useProfile } from '@/nostr/profiles';
 import { makeStyles, space } from '@/theme';
@@ -95,13 +96,13 @@ function NoteContentBody({
 }) {
   const styles = useStyles();
   const blocks = useMemo(() => [...parse(content)], [content]);
-  const { linkPreviews } = usePreferences();
+  const { linkPreviews, youtube } = usePreferences();
   const images = blocks.filter((b) => b.type === 'image').map((b) => (b as { url: string }).url);
   const urlsOf = (type: string) => blocks.filter((b) => b.type === type).map((b) => (b as { url: string }).url);
   const videos = urlsOf('video');
   const audios = urlsOf('audio');
   // One preview card per note, for the first plain link (compact views show none).
-  const previewUrl = linkPreviews && !numberOfLines && !textOnly ? urlsOf('url')[0] : undefined;
+  const previewUrl = linkPreviews && !numberOfLines && !textOnly ? urlsOf('url').find((u) => youtube || !youtubeId(u)) : undefined;
   // The link the preview card stands for, once the card is there (until then, and if it fails, the link stays).
   const [shownPreview, setShownPreview] = useState<string | null>(null);
   const previewed = previewUrl && shownPreview === previewUrl ? previewUrl : null;

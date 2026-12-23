@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getPreview, type Preview } from '@/lib/link-preview';
+import { youtubeId } from '@/media/youtube';
 import { relativeTime } from '@/lib/time';
 import { usePreferences } from '@/preferences/PreferencesContext';
 import { fonts, makeStyles, space } from '@/theme';
 
 import { FitImage } from './FitImage';
+import { YouTubeCard } from './YouTubeCard';
 
 /**
  * A card for a link: an X post with author and text, or a page with picture, site and title.
@@ -16,10 +18,13 @@ import { FitImage } from './FitImage';
  */
 export function LinkPreview({ url, onShown }: { url: string; onShown?: (shown: boolean) => void }) {
   const styles = useStyles();
-  const { lang } = usePreferences();
+  const { lang, linkPreviews, youtube } = usePreferences();
+  // Switched off in the settings: nothing is asked of Google, the link stays a link.
+  const off = youtubeId(url) !== null && !(linkPreviews && youtube);
   const [preview, setPreview] = useState<{ url: string; data: Preview | null } | null>(null);
 
   useEffect(() => {
+    if (off) return;
     let alive = true;
     getPreview(url).then((data) => {
       if (!alive) return;
@@ -30,10 +35,10 @@ export function LinkPreview({ url, onShown }: { url: string; onShown?: (shown: b
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onShown is a new arrow on every render
-  }, [url]);
+  }, [url, off]);
 
   const data = preview?.url === url ? preview.data : null;
-  if (!data) return null;
+  if (!data || off) return null;
   const open = () => openLink(url);
 
   if (data.kind === 'post') {
@@ -61,6 +66,8 @@ export function LinkPreview({ url, onShown }: { url: string; onShown?: (shown: b
       </Pressable>
     );
   }
+
+  if (youtubeId(url)) return <YouTubeCard key={url} url={url} data={data} />;
 
   return (
     <Pressable style={styles.card} onPress={open} accessibilityRole="link">

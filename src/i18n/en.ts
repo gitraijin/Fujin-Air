@@ -452,6 +452,8 @@ export const en = {
   "discover.distance": "Distance",
   "discover.time": "Time",
   "discover.pace": "Pace",
+  "settings.youtube": "YouTube in notes",
+  "settings.youtubeHelp": "Shows picture and title of YouTube links and plays the video in the note when you tap it. The picture alone already tells Google your IP address; more goes to Google once you play. Off: a plain link, Fujin Air asks Google for nothing. Needs link previews.",
   "settings.autoplay": "Play videos automatically",
   "settings.autoplayHelp": "Videos load by themselves and play without sound while on screen. Turn the sound on in the video controls. Uses more mobile data.",
   "storm.title": "Part of the storm",

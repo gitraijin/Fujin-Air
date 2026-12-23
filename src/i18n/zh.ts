@@ -440,6 +440,8 @@ export const zh: Dict = {
   "discover.distance": "距离",
   "discover.time": "时间",
   "discover.pace": "配速",
+  "settings.youtube": "笔记中的 YouTube",
+  "settings.youtubeHelp": "显示 YouTube 链接的图片和标题，点按即可在笔记中播放视频。仅加载图片，Google 就会看到你的 IP 地址；播放时会获得更多信息。关闭：仅显示普通链接，Fujin Air 不会向 Google 请求任何内容。需要开启链接预览。",
   "settings.autoplay": "自动播放视频",
   "settings.autoplayHelp": "视频会自动加载，在屏幕上时静音播放。可在播放控件中开启声音。会消耗更多移动数据。",
   "storm.title": "风暴之中",

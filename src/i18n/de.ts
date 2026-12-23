@@ -453,6 +453,8 @@ export const de: Dict = {
   "discover.distance": "Distanz",
   "discover.time": "Zeit",
   "discover.pace": "Pace",
+  "settings.youtube": "YouTube in Beiträgen",
+  "settings.youtubeHelp": "Zeigt Bild und Titel von YouTube-Links und spielt das Video beim Antippen direkt im Beitrag. Schon durch das Bild sieht Google deine IP-Adresse, beim Abspielen erfährt Google mehr. Aus: nur ein normaler Link, Fujin Air fragt nichts bei Google an. Braucht die Link-Vorschauen.",
   "settings.autoplay": "Videos automatisch abspielen",
   "settings.autoplayHelp": "Videos laden von selbst und laufen ohne Ton, solange sie im Bild sind. Ton schaltest du in der Video-Steuerung ein. Braucht mehr mobile Daten.",
   "storm.title": "Teil des Sturms",

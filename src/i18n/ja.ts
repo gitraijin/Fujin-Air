@@ -440,6 +440,8 @@ export const ja: Dict = {
   "discover.distance": "距離",
   "discover.time": "時間",
   "discover.pace": "ペース",
+  "settings.youtube": "ノート内のYouTube",
+  "settings.youtubeHelp": "YouTubeリンクの画像とタイトルを表示し、タップするとノート内で動画を再生します。画像を読み込むだけでGoogleにIPアドレスが見え、再生するとさらに情報が伝わります。オフ：通常のリンクのみで、Fujin AirはGoogleに何も問い合わせません。リンクプレビューが必要です。",
   "settings.autoplay": "動画を自動再生",
   "settings.autoplayHelp": "画面に表示されている間、動画は自動で読み込まれ無音で再生されます。音はコントロールでオンにできます。モバイルデータを多く使います。",
   "storm.title": "嵐の仲間",

@@ -9,10 +9,10 @@ import { Button, Input, Label, Mono, Segmented } from './ui';
 
 type OnOff = 'on' | 'off';
 
-/** Settings → feed: replies in the home feed, link previews. */
+/** Settings → feed: replies in the home feed, link previews, YouTube, autoplay. */
 export function FeedSettings() {
   const styles = useStyles();
-  const { t, showReplies, linkPreviews, autoplayVideos, updatePrefs } = usePreferences();
+  const { t, showReplies, linkPreviews, youtube, autoplayVideos, updatePrefs } = usePreferences();
   const onOff = [
     { value: 'on' as OnOff, label: t('settings.on') },
     { value: 'off' as OnOff, label: t('settings.modeOff') },
@@ -25,6 +25,13 @@ export function FeedSettings() {
       <Label>{t('settings.linkPreviews')}</Label>
       <Segmented<OnOff> options={onOff} value={linkPreviews ? 'on' : 'off'} onChange={(v) => updatePrefs({ linkPreviews: v === 'on' })} />
       <Mono style={styles.help}>{t('settings.linkPreviewsHelp')}</Mono>
+      <Label>{t('settings.youtube')}</Label>
+      <Segmented<OnOff>
+        options={onOff}
+        value={youtube && linkPreviews ? 'on' : 'off'}
+        onChange={(v) => updatePrefs(v === 'on' ? { youtube: true, linkPreviews: true } : { youtube: false })}
+      />
+      <Mono style={styles.help}>{t('settings.youtubeHelp')}</Mono>
       <Label>{t('settings.autoplay')}</Label>
       <Segmented<OnOff> options={onOff} value={autoplayVideos ? 'on' : 'off'} onChange={(v) => updatePrefs({ autoplayVideos: v === 'on' })} />
       <Mono style={styles.help}>{t('settings.autoplayHelp')}</Mono>

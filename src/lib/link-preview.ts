@@ -4,6 +4,8 @@
  * Open Graph tags. Results are kept for the session.
  */
 
+import { youtubeId } from '@/media/youtube';
+
 export type Preview =
   | { kind: 'page'; url: string; site: string; title: string; description: string; image: string | null }
   | {
@@ -68,14 +70,13 @@ async function fetchText(url: string, accept = 'text/html'): Promise<{ text: str
 }
 
 const X_POST = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d+)/i;
-const YOUTUBE = /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i;
 
 async function load(url: string): Promise<Preview | null> {
   const x = X_POST.exec(url);
   if (x) return loadX(url, x[1], x[2]);
-  const yt = YOUTUBE.exec(url);
+  const yt = youtubeId(url);
   if (yt) {
-    const { text } = await fetchText(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`, 'application/json');
+    const { text } = await fetchText(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${yt}`)}`, 'application/json');
     const o = JSON.parse(text) as { title?: string; author_name?: string };
     return {
       kind: 'page',
@@ -83,7 +84,7 @@ async function load(url: string): Promise<Preview | null> {
       site: 'YouTube',
       title: o.title ?? 'YouTube',
       description: o.author_name ?? '',
-      image: `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`,
+      image: `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,
     };
   }
   const { text } = await fetchText(url);

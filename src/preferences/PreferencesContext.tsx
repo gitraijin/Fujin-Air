@@ -24,6 +24,8 @@ type Prefs = {
   showReplies: boolean;
   /** Preview cards for links (title, picture); loading them contacts the linked site. */
   linkPreviews: boolean;
+  /** YouTube links with picture and player; off: a plain link, nothing is asked of Google. */
+  youtube: boolean;
   /** Esplora API for the on-chain wallet (balance, coins, fees, broadcast). */
   esploraUrl: string;
   /** Show the on-chain card in the wallet tab. */
@@ -38,7 +40,7 @@ type Prefs = {
 
 export type QrStyle = 'square' | 'rounded' | 'dots';
 
-type PrefPatch = Partial<Pick<Prefs, 'reactions' | 'defaultReaction' | 'showReplies' | 'linkPreviews' | 'esploraUrl' | 'onchain' | 'autoplayVideos' | 'qrStyle' | 'qrLogo'>>;
+type PrefPatch = Partial<Pick<Prefs, 'reactions' | 'defaultReaction' | 'showReplies' | 'linkPreviews' | 'youtube' | 'esploraUrl' | 'onchain' | 'autoplayVideos' | 'qrStyle' | 'qrLogo'>>;
 
 type PrefsContextValue = Prefs & {
   loaded: boolean;
@@ -70,6 +72,7 @@ function sanitize(raw: unknown): Prefs {
     defaultReaction: okReaction(v.defaultReaction) ? v.defaultReaction : '+',
     showReplies: v.showReplies !== false,
     linkPreviews: v.linkPreviews !== false,
+    youtube: v.youtube !== false,
     esploraUrl: typeof v.esploraUrl === 'string' && /^https?:\/\/\S+$/.test(v.esploraUrl) ? v.esploraUrl.replace(/\/+$/, '') : DEFAULT_ESPLORA,
     onchain: v.onchain !== false,
     autoplayVideos: v.autoplayVideos !== false,
