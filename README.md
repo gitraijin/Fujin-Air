@@ -33,7 +33,7 @@ Release builds are signed with the RaijinHub release key from `~/.gradle/gradle.
 | `src/nostr/` | account (keys in the device keystore, contact + relay list), relay pool, feeds, profile cache |
 | `src/translate/` | note translation: language detection (NIP-32 tag or local guess), masking of links/mentions/invoices, on-device (ML Kit, modules/fujin-translate), DeepL and LibreTranslate providers (own key / own server), session cache |
 | `src/app/` | screens (Expo Router) |
-| `src/i18n/` | app languages (en, de; more to come) |
+| `src/i18n/` | app texts, one file per language (21 languages) |
 
 ## Brand
 

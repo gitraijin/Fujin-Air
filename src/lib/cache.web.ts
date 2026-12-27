@@ -20,3 +20,9 @@ export async function cachedDeleted(): Promise<string[]> {
   return [];
 }
 export async function rememberDeleted(_ids: string[]) {}
+export function saveRoute(_id: string, _owner: string, _json: string) {
+  return Promise.resolve();
+}
+export async function cachedRoutes(_owner: string): Promise<{ id: string; json: string }[]> {
+  return [];
+}

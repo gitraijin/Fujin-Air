@@ -20,6 +20,13 @@ const STOPWORDS: Record<string, string[]> = {
   it: ['il', 'la', 'che', 'e', 'di', 'non', 'per', 'una', 'un', 'sono', 'con', 'è', 'del', 'della', 'gli', 'anche', 'ma', 'come', 'mi', 'ho'],
   pt: ['o', 'a', 'os', 'que', 'e', 'não', 'é', 'para', 'com', 'uma', 'um', 'do', 'da', 'em', 'mas', 'muito', 'se', 'eu', 'você', 'isso'],
   nl: ['de', 'het', 'een', 'en', 'is', 'niet', 'van', 'dat', 'ik', 'je', 'op', 'met', 'voor', 'zijn', 'maar', 'ook', 'wat', 'er', 'als', 'naar'],
+  sv: ['och', 'är', 'jag', 'inte', 'att', 'det', 'som', 'på', 'för', 'av', 'ett', 'så', 'kan', 'från', 'mycket'],
+  pl: ['nie', 'się', 'że', 'jest', 'jak', 'czy', 'już', 'dla', 'jestem', 'ale', 'tak', 'tylko', 'przez', 'są', 'mnie', 'tego', 'może'],
+  cs: ['že', 'jsem', 'jako', 'když', 'už', 'jen', 'nebo', 'také', 'není', 'jsou', 'který', 'pro', 'být', 'bych', 'jsme', 'protože', 'ale'],
+  hr: ['što', 'nije', 'kao', 'ili', 'samo', 'koji', 'koja', 'može', 'sam', 'smo', 'bih', 'ako', 'još', 'sve', 'kako', 'treba', 'jer'],
+  tr: ['ve', 'bir', 'bu', 'için', 'çok', 'değil', 'ne', 'gibi', 'ama', 'daha', 'ben', 'her', 'olarak', 'kadar', 'sonra', 'şey'],
+  id: ['yang', 'dan', 'ini', 'itu', 'untuk', 'dengan', 'tidak', 'ada', 'akan', 'dari', 'saya', 'kamu', 'bisa', 'juga', 'sudah', 'atau', 'karena'],
+  vi: ['và', 'là', 'của', 'không', 'có', 'được', 'một', 'cho', 'những', 'người', 'này', 'với', 'các', 'trong', 'để', 'tôi', 'đã', 'khi'],
 };
 
 /** Best local guess of a note's language, or null when unsure. */
