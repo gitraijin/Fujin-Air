@@ -26,7 +26,7 @@ description: |
   - **Tor** built in: only relays, or everything including pictures
   - **Translation** of notes, off by default: on the phone with Google ML Kit (it sends usage data to Google, never your text), or with your own LibreTranslate server or DeepL key
   - Eleven themes and your own accent colour
-  - Nine languages: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Russian
+  - 21 languages: English, German, Spanish, French, Italian, Portuguese, Dutch, Swedish, Polish, Czech, Croatian, Russian, Ukrainian, Greek, Turkish, Indonesian, Vietnamese, Japanese, Korean, Chinese, Hindi
 
   No ads, no tracking by us, no investors. Fujin Air is beta software.
 license: AGPL-3.0-only
