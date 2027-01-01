@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SaveVideoButton } from '@/components/SaveVideoButton';
 import { openViewer } from '@/media/viewer';
 import { cachedFileUri, type FileMeta, fileKind, humanSize, openFile } from '@/nostr/dm-file';
 import { usePreferences } from '@/preferences/PreferencesContext';
@@ -117,6 +118,7 @@ export function FileBubble({ meta, mine, onLongPress }: { meta: FileMeta; mine: 
             }}>
             <Text style={s.buttonText}>{t('file.share')}</Text>
           </Pressable>
+          {kind === 'video' ? <SaveVideoButton url={uri ?? meta.url} file={load} color={colors.primary} style={s.button} /> : null}
         </View>
       </View>
     </View>

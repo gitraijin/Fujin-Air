@@ -50,6 +50,9 @@ declare class RaijinTorModule extends NativeModule<Events> {
   start(): Promise<number>;
   stop(): void;
   request(request: NativeHttpRequest): Promise<NativeHttpResponse>;
+  /** Streams a file of any size to `fileUri` (file://). `id`: for cancelDownload. */
+  download(id: string, url: string, fileUri: string, viaTor: boolean, trustAll: boolean): Promise<{ status: number; contentType: string }>;
+  cancelDownload(id: string): void;
   wsOpen(id: string, url: string, viaTor: boolean, trustAll: boolean): Promise<void>;
   wsSend(id: string, text: string): boolean;
   wsClose(id: string, code: number, reason: string | null): void;

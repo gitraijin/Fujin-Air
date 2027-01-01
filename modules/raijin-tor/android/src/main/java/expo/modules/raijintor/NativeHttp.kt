@@ -3,12 +3,14 @@ package expo.modules.raijintor
 import android.util.Base64
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.internal.tls.OkHostnameVerifier
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.security.KeyStore
@@ -111,6 +113,34 @@ object NativeHttp {
       }
       builder.build()
     }
+  }
+
+  private val downloads = ConcurrentHashMap<String, Call>()
+
+  /** Streams a file of any size to disk (never whole in memory). Returns status and type; nothing is left behind unless it worked. */
+  fun download(id: String, url: String, target: File, socksPort: Int, trustAll: Boolean): Map<String, Any> {
+    // A film over Tor takes its time: only silence counts as an error, not the length.
+    val client = client(socksPort, null, trustAll, 60_000).newBuilder().callTimeout(0, TimeUnit.MILLISECONDS).build()
+    val call = client.newCall(Request.Builder().url(url).build())
+    downloads[id] = call
+    var complete = false
+    try {
+      call.execute().use { response ->
+        val body = response.body
+        if (response.isSuccessful && body != null) {
+          target.outputStream().use { out -> body.byteStream().use { it.copyTo(out) } }
+          complete = true
+        }
+        return mapOf("status" to response.code, "contentType" to (response.header("Content-Type") ?: ""))
+      }
+    } finally {
+      downloads.remove(id)
+      if (!complete) target.delete()
+    }
+  }
+
+  fun cancelDownload(id: String) {
+    downloads[id]?.cancel()
   }
 
   fun execute(request: HttpRequest, socksPort: Int): Map<String, Any> {

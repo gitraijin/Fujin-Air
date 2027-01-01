@@ -1,12 +1,14 @@
 package expo.modules.raijintor
 
 import android.content.Context
+import android.net.Uri
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private const val STATUS_EVENT = "onStatus"
 private const val WS_EVENT = "onWebSocket"
@@ -104,6 +106,30 @@ class RaijinTorModule : Module() {
 
     Function("socketClose") { id: String ->
       NativeSockets.close(id)
+    }
+
+    AsyncFunction("download") Coroutine { id: String, url: String, fileUri: String, viaTor: Boolean, trustAll: Boolean ->
+      val port = if (viaTor) {
+        try {
+          TorController.start(context)
+        } catch (e: Exception) {
+          throw CodedException("ERR_TOR_START", e.message ?: "Tor failed to start", e)
+        }
+      } else {
+        0
+      }
+      val target = File(Uri.parse(fileUri).path ?: throw CodedException("ERR_FILE", "Not a file: $fileUri", null))
+      withContext(Dispatchers.IO) {
+        try {
+          NativeHttp.download(id, url, target, port, trustAll)
+        } catch (e: Exception) {
+          throw CodedException("ERR_HTTP", e.message ?: e.javaClass.simpleName, e)
+        }
+      }
+    }
+
+    Function("cancelDownload") { id: String ->
+      NativeHttp.cancelDownload(id)
     }
 
     AsyncFunction("request") Coroutine { request: HttpRequest ->

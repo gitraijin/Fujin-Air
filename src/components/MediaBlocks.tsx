@@ -6,6 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
+import { SaveVideoButton } from '@/components/SaveVideoButton';
 import { hostOf } from '@/lib/link-preview';
 import { useAudio } from '@/media/audio';
 import { useSettled } from '@/lib/settled';
@@ -173,6 +174,26 @@ export function PlayerView({
             accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
             <Text style={[styles.bigPlayText, { color: colors.onPrimary }, isPlaying && styles.pauseText]}>{isPlaying ? '❚❚' : '▶'}</Text>
           </Pressable>
+          {/* Away from the seek bar, which needs the width. */}
+          <View style={styles.top}>
+            <SaveVideoButton url={url} color="#FFFFFF" style={styles.chip} onPress={poke} />
+            <Pressable
+              style={styles.chip}
+              hitSlop={6}
+              disabled={sharing}
+              onPress={() => {
+                // Only the video itself goes to the share sheet (downloaded first).
+                setSharing(true);
+                poke();
+                shareMedia(url, 'video')
+                  .catch(() => {})
+                  .finally(() => setSharing(false));
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Share">
+              {sharing ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Icon name="share" color="#FFFFFF" size={18} />}
+            </Pressable>
+          </View>
           <View style={styles.bottom}>
             {seekable ? (
               <>
@@ -226,22 +247,6 @@ export function PlayerView({
               accessibilityRole="button"
               accessibilityLabel={muted ? 'Sound on' : 'Sound off'}>
               <Icon name={muted ? 'muted' : 'sound'} color="#FFFFFF" size={18} />
-            </Pressable>
-            <Pressable
-              style={styles.chip}
-              hitSlop={6}
-              disabled={sharing}
-              onPress={() => {
-                // Only the video itself goes to the share sheet (downloaded first).
-                setSharing(true);
-                poke();
-                shareMedia(url, 'video')
-                  .catch(() => {})
-                  .finally(() => setSharing(false));
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Share">
-              {sharing ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Icon name="share" color="#FFFFFF" size={18} />}
             </Pressable>
             {/* Fullscreen is a window of its own with its own video surface: not in the red night mode. */}
             {red ? null : (
@@ -408,6 +413,7 @@ const useStyles = makeStyles((colors) =>
       paddingVertical: 6,
       backgroundColor: 'rgba(0,0,0,0.55)',
     },
+    top: { position: 'absolute', top: 8, right: 8, flexDirection: 'row', gap: 6 },
     time: { color: '#FFFFFF', fontFamily: fonts.medium, fontSize: 11, minWidth: 30, textAlign: 'center' },
     track: { flex: 1, height: 28, justifyContent: 'center' },
     rail: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' },
